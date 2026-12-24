@@ -71,9 +71,17 @@ function computeLongestWeeklyStreak(workouts: NormalizedWorkout[]): number {
   return longest;
 }
 
+// Official language-independent Hevy exercise_template_ids for the Big 3
+const HEVY_TEMPLATE_IDS = {
+  BENCH_PRESS_BARBELL: new Set(["79D0BB3A"]),
+  SQUAT_BARBELL: new Set(["D04AC939"]),
+  DEADLIFT_BARBELL: new Set(["C6272009"]),
+};
+
 function maxWeightForExerciseMatcher(
   ctx: EvaluationContext,
-  regex: RegExp
+  templateIds: Set<string>,
+  fallbackRegex: RegExp
 ): { value: number; unlockedAt?: Date; triggerWorkoutId?: string } {
   let maxKg = 0;
   let unlockedAt: Date | undefined;
@@ -81,7 +89,11 @@ function maxWeightForExerciseMatcher(
 
   for (const w of ctx.workouts) {
     for (const ex of w.exercises) {
-      if (!regex.test(ex.title)) continue;
+      const tpl = ctx.templates.get(ex.exerciseTemplateId);
+      const matchesById = templateIds.has(ex.exerciseTemplateId);
+      const matchesByTitle =
+        fallbackRegex.test(ex.title) || (tpl ? fallbackRegex.test(tpl.title) : false);
+      if (!matchesById && !matchesByTitle) continue;
       for (const s of ex.sets) {
         if (s.type === "warmup") continue;
         if (s.weightKg && s.reps && s.reps >= 1 && s.weightKg > maxKg) {
@@ -113,7 +125,12 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     tone: "serious",
     unit: "kg",
     tiers: { BRONZE: 60, SILVER: 80, GOLD: 100, PLATINUM: 120 },
-    evaluate: (ctx) => maxWeightForExerciseMatcher(ctx, /bench press.*barbell|^bench press$/i),
+    evaluate: (ctx) =>
+      maxWeightForExerciseMatcher(
+        ctx,
+        HEVY_TEMPLATE_IDS.BENCH_PRESS_BARBELL,
+        /^(bench press|développé couché|press de banca)(\s*\((barbell|barre|barra)\))?$/i
+      ),
   },
   {
     id: "squat_monarch",
@@ -123,7 +140,12 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     tone: "serious",
     unit: "kg",
     tiers: { BRONZE: 80, SILVER: 110, GOLD: 140, PLATINUM: 180 },
-    evaluate: (ctx) => maxWeightForExerciseMatcher(ctx, /squat.*barbell|^squat$/i),
+    evaluate: (ctx) =>
+      maxWeightForExerciseMatcher(
+        ctx,
+        HEVY_TEMPLATE_IDS.SQUAT_BARBELL,
+        /^(squat|sentadilla)(\s*\((barbell|barre|barra)\))?$/i
+      ),
   },
   {
     id: "deadlift_titan",
@@ -133,7 +155,12 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     tone: "serious",
     unit: "kg",
     tiers: { BRONZE: 100, SILVER: 140, GOLD: 180, PLATINUM: 220 },
-    evaluate: (ctx) => maxWeightForExerciseMatcher(ctx, /deadlift.*barbell|^deadlift$/i),
+    evaluate: (ctx) =>
+      maxWeightForExerciseMatcher(
+        ctx,
+        HEVY_TEMPLATE_IDS.DEADLIFT_BARBELL,
+        /^(deadlift|soulevé de terre|peso muerto)(\s*\((barbell|barre|barra)\))?$/i
+      ),
   },
   {
     id: "relative_strength",
