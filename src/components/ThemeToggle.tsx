@@ -1,0 +1,64 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Moon, Sun } from "lucide-react";
+
+type Theme = "dark" | "light";
+
+const STORAGE_KEY = "liftdex-theme";
+
+export function ThemeToggle() {
+  const [theme, setTheme] = useState<Theme>("dark");
+
+  useEffect(() => {
+    const current = document.documentElement.dataset.theme;
+    if (current === "light" || current === "dark") {
+      setTheme(current);
+    }
+  }, []);
+
+  function applyTheme(next: Theme) {
+    setTheme(next);
+    document.documentElement.dataset.theme = next;
+    try {
+      localStorage.setItem(STORAGE_KEY, next);
+    } catch {
+      // Ignore storage failures in restricted contexts.
+    }
+  }
+
+  return (
+    <div
+      role="group"
+      aria-label="Theme"
+      className="inline-flex items-center h-9 p-0.5 rounded-lg bg-[var(--bg-raised)] border border-[var(--border-control)] shrink-0"
+    >
+      <button
+        type="button"
+        onClick={() => applyTheme("dark")}
+        aria-pressed={theme === "dark"}
+        aria-label="Switch to dark theme"
+        className={`focus-ring inline-flex items-center justify-center w-8 h-8 rounded-[6px] transition-colors duration-150 cursor-pointer ${
+          theme === "dark"
+            ? "bg-[var(--bg-card)] text-[var(--text-primary)] border border-[var(--border-control)]"
+            : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent"
+        }`}
+      >
+        <Moon className="w-4 h-4" strokeWidth={1.5} />
+      </button>
+      <button
+        type="button"
+        onClick={() => applyTheme("light")}
+        aria-pressed={theme === "light"}
+        aria-label="Switch to light theme"
+        className={`focus-ring inline-flex items-center justify-center w-8 h-8 rounded-[6px] transition-colors duration-150 cursor-pointer ${
+          theme === "light"
+            ? "bg-[var(--bg-card)] text-[var(--text-primary)] border border-[var(--border-control)]"
+            : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent"
+        }`}
+      >
+        <Sun className="w-4 h-4" strokeWidth={1.5} />
+      </button>
+    </div>
+  );
+}

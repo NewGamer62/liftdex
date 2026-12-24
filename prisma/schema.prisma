@@ -1,0 +1,121 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AchievementTier {
+  NONE
+  BRONZE
+  SILVER
+  GOLD
+  PLATINUM
+}
+
+model User {
+  id                    String   @id @default(cuid())
+  hevyUserId            String   @unique
+  username              String   @unique
+  name                  String?
+  profilePic            String?
+  weightUnit            String   @default("kg")
+  distanceUnit          String   @default("kilometers")
+  isPro                 Boolean  @default(false)
+  isPublic              Boolean  @default(true)
+
+  // Encrypted Hevy OAuth tokens (AES-256-GCM)
+  encryptedAccessToken  String
+  encryptedRefreshToken String
+  tokenExpiresAt        DateTime
+
+  // Sync metadata
+  lastSyncedAt          DateTime?
+  totalWorkoutsSynced   Int      @default(0)
+
+  // RPG profile state
+  xp                    Int      @default(0)
+  level                 Int      @default(1)
+  rpgClass              String   @default("Iron Initiate")
+
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  workouts              WorkoutRecord[]
+  bodyWeights           BodyWeightEntry[]
+  achievements          UserAchievement[]
+}
+
+model ExerciseTemplate {
+  id                    String   @id
+  title                 String
+  type                  String
+  primaryMuscleGroup    String
+  secondaryMuscleGroups String[]
+  equipment             String
+  isCustom              Boolean  @default(false)
+  thumbnailUrl          String?
+  updatedAt             DateTime @updatedAt
+}
+
+model WorkoutRecord {
+  id              String   @id
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  title           String
+  description     String?
+  startTime       DateTime
+  endTime         DateTime
+  durationMinutes Int
+  totalVolumeKg   Float
+  totalSets       Int
+  totalReps       Int
+  mediaCount      Int      @default(0)
+
+  // Normalized exercises + sets payload for deterministic achievement evaluation
+  exercisesJson   Json
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([userId, startTime])
+}
+
+model BodyWeightEntry {
+  id       String @id @default(cuid())
+  userId   String
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date     String
+  weightKg Float
+
+  @@unique([userId, date])
+  @@index([userId, date])
+}
+
+model UserAchievement {
+  id               String          @id @default(cuid())
+  userId           String
+  user             User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  achievementId    String
+  tier             AchievementTier @default(NONE)
+  currentValue     Float           @default(0)
+  targetValue      Float           @default(1)
+  unlockedAt       DateTime?
+  triggerWorkoutId String?
+
+  updatedAt        DateTime        @updatedAt
+
+  @@unique([userId, achievementId])
+  @@index([achievementId, tier])
+}
+
+model AchievementStat {
+  achievementId      String   @id
+  unlockedUsersCount Int      @default(0)
+  platinumUsersCount Int      @default(0)
+  updatedAt          DateTime @updatedAt
+}
