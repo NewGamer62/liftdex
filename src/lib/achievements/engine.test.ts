@@ -96,4 +96,46 @@ describe("LiftDex Achievement Engine", () => {
     expect(result.xp).toBeGreaterThan(0);
     expect(result.level).toBeGreaterThan(1);
   });
+
+  it("matches Big 3 lifts regardless of localized French or Spanish titles via Hevy template IDs", () => {
+    const ctx: EvaluationContext = {
+      templates: new Map(),
+      bodyWeights: [],
+      workouts: [
+        makeWorkout({
+          id: "w_fr",
+          exercises: [
+            {
+              title: "Développé Couché (Barre)",
+              exerciseTemplateId: "79D0BB3A",
+              supersetId: null,
+              sets: [{ type: "normal", weightKg: 105, reps: 1, distanceMeters: null, durationSeconds: null, rpe: 9.5 }],
+            },
+            {
+              title: "Squat (Barre)",
+              exerciseTemplateId: "D04AC939",
+              supersetId: null,
+              sets: [{ type: "normal", weightKg: 100, reps: 5, distanceMeters: null, durationSeconds: null, rpe: 8.5 }],
+            },
+            {
+              title: "Soulevé de Terre (Barre)",
+              exerciseTemplateId: "C6272009",
+              supersetId: null,
+              sets: [{ type: "normal", weightKg: 180, reps: 1, distanceMeters: null, durationSeconds: null, rpe: 10 }],
+            },
+          ],
+        }),
+      ],
+    };
+
+    const result = evaluateAllAchievements(ctx);
+    const byId = new Map(result.achievements.map((a) => [a.id, a]));
+
+    expect(byId.get("bench_centurion")?.currentValue).toBe(105);
+    expect(byId.get("bench_centurion")?.tier).toBe("GOLD");
+    expect(byId.get("squat_monarch")?.currentValue).toBe(100);
+    expect(byId.get("squat_monarch")?.tier).toBe("BRONZE");
+    expect(byId.get("deadlift_titan")?.currentValue).toBe(180);
+    expect(byId.get("deadlift_titan")?.tier).toBe("GOLD");
+  });
 });
