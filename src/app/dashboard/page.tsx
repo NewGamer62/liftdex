@@ -2,15 +2,10 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { getSessionUserId } from "@/lib/auth/session";
-import { prisma } from "@/lib/prisma";
-import { evaluateAllAchievements } from "@/lib/achievements/engine";
-import type {
-  NormalizedExercise,
-  NormalizedTemplate,
-  NormalizedWorkout,
-} from "@/lib/achievements/types";
+import { loadProfileByUserId } from "@/lib/profile/load-profile";
 import { LiftDexExplorer } from "@/components/LiftDexExplorer";
 import { SyncButton } from "@/components/SyncButton";
+import { ShareProfileControls } from "@/components/ShareProfileControls";
 
 async function DashboardContent() {
   const userId = await getSessionUserId();
@@ -18,83 +13,30 @@ async function DashboardContent() {
     redirect("/");
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    include: {
-      workouts: { orderBy: { startTime: "asc" } },
-      bodyWeights: { orderBy: { date: "desc" } },
-    },
-  });
-
-  if (!user) {
+  const profile = await loadProfileByUserId(userId);
+  if (!profile) {
     redirect("/");
   }
 
-  const [templates, stats, totalUsers] = await Promise.all([
-    prisma.exerciseTemplate.findMany(),
-    prisma.achievementStat.findMany(),
-    prisma.user.count(),
-  ]);
-
-  const templateMap = new Map<string, NormalizedTemplate>(
-    templates.map((t) => [
-      t.id,
-      {
-        id: t.id,
-        title: t.title,
-        primaryMuscleGroup: t.primaryMuscleGroup,
-        secondaryMuscleGroups: t.secondaryMuscleGroups,
-        equipment: t.equipment,
-        isCustom: t.isCustom,
-      },
-    ])
-  );
-
-  const rarityMap = new Map<string, number>();
-  if (totalUsers > 0) {
-    for (const s of stats) {
-      rarityMap.set(s.achievementId, Math.round((s.unlockedUsersCount / totalUsers) * 1000) / 10);
-    }
-  }
-
-  const normalizedWorkouts: NormalizedWorkout[] = user.workouts.map((r) => ({
-    id: r.id,
-    title: r.title,
-    description: r.description,
-    startTime: r.startTime,
-    endTime: r.endTime,
-    durationMinutes: r.durationMinutes,
-    totalVolumeKg: r.totalVolumeKg,
-    totalSets: r.totalSets,
-    totalReps: r.totalReps,
-    mediaCount: r.mediaCount,
-    exercises: r.exercisesJson as unknown as NormalizedExercise[],
-  }));
-
-  const evaluation = evaluateAllAchievements(
-    {
-      workouts: normalizedWorkouts,
-      templates: templateMap,
-      bodyWeights: user.bodyWeights.map((b) => ({ date: b.date, weightKg: b.weightKg })),
-    },
-    rarityMap
-  );
-
   return (
     <LiftDexExplorer
-      username={user.username}
-      displayName={user.name || user.username}
-      workoutCount={user.workouts.length}
-      evaluation={evaluation}
+      username={profile.username}
+      displayName={profile.displayName}
+      workoutCount={profile.workoutCount}
+      evaluation={profile.evaluation}
       headerActions={
-        <div className="flex items-center gap-2">
-          <SyncButton autoSync={!user.lastSyncedAt} />
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <ShareProfileControls
+            username={profile.username}
+            initialIsPublic={profile.isPublic}
+          />
+          <SyncButton autoSync={!profile.lastSyncedAt} />
           <a
             href="/api/auth/logout"
-            className="focus-ring inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-[var(--bg-card)] hover:bg-[var(--bg-raised)] border border-[var(--border-control)] text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors duration-150"
+            className="focus-ring inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-lg bg-[var(--bg-card)] hover:bg-[var(--bg-raised)] border border-[var(--border-control)] text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors duration-150"
           >
             <LogOut className="w-4 h-4" strokeWidth={1.5} />
-            <span className="hidden sm:inline">Log out</span>
+            <span className="hidden md:inline">Log out</span>
           </a>
         </div>
       }

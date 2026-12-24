@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { RefreshCw } from "lucide-react";
 
@@ -8,8 +8,9 @@ export function SyncButton({ autoSync = false }: { autoSync?: boolean }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const didAutoSync = useRef(false);
 
-  async function handleSync() {
+  const handleSync = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -24,7 +25,14 @@ export function SyncButton({ autoSync = false }: { autoSync?: boolean }) {
     } finally {
       setLoading(false);
     }
-  }
+  }, [router]);
+
+  useEffect(() => {
+    if (autoSync && !didAutoSync.current) {
+      didAutoSync.current = true;
+      void handleSync();
+    }
+  }, [autoSync, handleSync]);
 
   return (
     <div className="flex items-center gap-2">
@@ -32,10 +40,10 @@ export function SyncButton({ autoSync = false }: { autoSync?: boolean }) {
         type="button"
         onClick={handleSync}
         disabled={loading}
-        className="focus-ring inline-flex items-center gap-2 h-9 px-3.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-60 text-white text-sm font-medium transition-colors duration-150 cursor-pointer"
+        className="focus-ring inline-flex items-center gap-2 h-9 px-3 sm:px-3.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-60 text-white text-sm font-medium transition-colors duration-150 cursor-pointer whitespace-nowrap"
       >
         <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} strokeWidth={1.5} />
-        <span>{loading ? "Syncing" : autoSync ? "Sync now" : "Sync Hevy"}</span>
+        <span className="hidden sm:inline">{loading ? "Syncing" : "Sync Hevy"}</span>
       </button>
       {error && (
         <span className="text-xs text-[var(--semantic-negative)]" role="alert">
