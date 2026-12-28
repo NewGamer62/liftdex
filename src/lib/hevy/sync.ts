@@ -159,6 +159,7 @@ export async function recomputeUserAchievements(userId: string) {
       {
         id: t.id,
         title: t.title,
+        type: t.type,
         primaryMuscleGroup: t.primaryMuscleGroup,
         secondaryMuscleGroups: t.secondaryMuscleGroups,
         equipment: t.equipment,

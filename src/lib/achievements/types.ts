@@ -37,6 +37,7 @@ export interface NormalizedWorkout {
 export interface NormalizedTemplate {
   id: string;
   title: string;
+  type?: string;
   primaryMuscleGroup: string;
   secondaryMuscleGroups: string[];
   equipment: string;
