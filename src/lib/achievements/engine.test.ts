@@ -138,4 +138,86 @@ describe("LiftDex Achievement Engine", () => {
     expect(byId.get("deadlift_titan")?.currentValue).toBe(180);
     expect(byId.get("deadlift_titan")?.tier).toBe("GOLD");
   });
+
+  it("rewards calisthenics, marathon/cardio, and Hyrox hybrid athletes and keeps RPE as a secret chaos badge", () => {
+    const templates = new Map<string, NormalizedTemplate>([
+      [
+        "pullup",
+        {
+          id: "pullup",
+          title: "Pull Up",
+          type: "bodyweight_reps",
+          primaryMuscleGroup: "lats",
+          secondaryMuscleGroups: ["biceps"],
+          equipment: "none",
+          isCustom: false,
+        },
+      ],
+      [
+        "plank",
+        {
+          id: "plank",
+          title: "Plank",
+          type: "duration",
+          primaryMuscleGroup: "abdominals",
+          secondaryMuscleGroups: [],
+          equipment: "none",
+          isCustom: false,
+        },
+      ],
+      [
+        "run",
+        {
+          id: "run",
+          title: "Running",
+          type: "distance_duration",
+          primaryMuscleGroup: "cardio",
+          secondaryMuscleGroups: [],
+          equipment: "none",
+          isCustom: false,
+        },
+      ],
+    ]);
+
+    const ctx: EvaluationContext = {
+      templates,
+      bodyWeights: [],
+      workouts: [
+        makeWorkout({
+          id: "w_hybrid",
+          exercises: [
+            {
+              title: "Pull Up",
+              exerciseTemplateId: "pullup",
+              supersetId: null,
+              sets: [{ type: "normal", weightKg: null, reps: 520, distanceMeters: null, durationSeconds: null, rpe: null }],
+            },
+            {
+              title: "Plank",
+              exerciseTemplateId: "plank",
+              supersetId: null,
+              sets: [{ type: "normal", weightKg: null, reps: null, distanceMeters: null, durationSeconds: 960, rpe: null }],
+            },
+            {
+              title: "Running",
+              exerciseTemplateId: "run",
+              supersetId: null,
+              sets: [{ type: "normal", weightKg: null, reps: null, distanceMeters: 42200, durationSeconds: 7800, rpe: null }],
+            },
+          ],
+        }),
+      ],
+    };
+
+    const result = evaluateAllAchievements(ctx);
+    const byId = new Map(result.achievements.map((a) => [a.id, a]));
+
+    expect(byId.get("gravity_defier")?.tier).toBe("BRONZE"); // 520 bodyweight reps
+    expect(byId.get("isometric_fortress")?.tier).toBe("BRONZE"); // 16 min plank
+    expect(byId.get("distance_crusher")?.tier).toBe("SILVER"); // 42.2 km marathon
+    expect(byId.get("engine_room")?.tier).toBe("BRONZE"); // 2.2 hours cardio
+    expect(byId.get("hybrid_athlete")?.tier).toBe("BRONZE"); // 1 hybrid session
+    expect(byId.get("rpe_ten_club")?.branch).toBe("chaos");
+    expect(byId.get("rpe_ten_club")?.secret).toBe(true);
+  });
 });

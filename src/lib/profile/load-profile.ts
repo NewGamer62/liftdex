@@ -46,6 +46,7 @@ async function buildEvaluationForUser(user: {
       {
         id: t.id,
         title: t.title,
+        type: t.type,
         primaryMuscleGroup: t.primaryMuscleGroup,
         secondaryMuscleGroups: t.secondaryMuscleGroups,
         equipment: t.equipment,

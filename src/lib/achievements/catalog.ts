@@ -5,14 +5,14 @@ export const BRANCH_META: Record<
   { label: string; tagline: string; rpgClass: string; accent: string }
 > = {
   strength: {
-    label: "Strength & Intensity",
-    tagline: "Heavy loads, 1RMs, and pushing sets to the limit.",
+    label: "Strength & Calisthenics",
+    tagline: "Heavy loads, bodyweight mastery, isometric holds, and pushing to failure.",
     rpgClass: "Iron Vanguard",
     accent: "#1C88FF",
   },
   volume: {
     label: "Volume & Endurance",
-    tagline: "Cumulative tonnage, marathon sessions, and raw work capacity.",
+    tagline: "Lifetime tonnage, marathon distance, cardio engine, and work capacity.",
     rpgClass: "Volume Titan",
     accent: "#38BDF8",
   },
@@ -195,29 +195,68 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     },
   },
   {
-    id: "rpe_ten_club",
+    id: "gravity_defier",
     branch: "strength",
-    title: "Nothing Left in the Tank",
-    description: "Log working sets rated RPE 10.",
+    title: "Gravity Defier",
+    description: "Complete working bodyweight & calisthenics reps (pull-ups, dips, push-ups, muscle-ups).",
     tone: "serious",
-    unit: "sets",
-    tiers: { BRONZE: 5, SILVER: 20, GOLD: 50, PLATINUM: 100 },
+    unit: "reps",
+    tiers: { BRONZE: 500, SILVER: 2500, GOLD: 10000, PLATINUM: 30000 },
     evaluate: (ctx) => {
-      let count = 0;
+      let reps = 0;
       let lastDate: Date | undefined;
       let lastId: string | undefined;
       for (const w of ctx.workouts) {
         for (const ex of w.exercises) {
+          const tpl = ctx.templates.get(ex.exerciseTemplateId);
+          const isBodyweight =
+            tpl?.equipment === "none" ||
+            tpl?.type === "bodyweight_reps" ||
+            tpl?.type === "reps_only" ||
+            tpl?.type === "bodyweight_assisted_reps" ||
+            /pull.?up|chin.?up|push.?up|dip|muscle.?up|traction|pompe/i.test(ex.title);
+          if (!isBodyweight) continue;
           for (const s of ex.sets) {
-            if (s.rpe === 10) {
-              count++;
-              lastDate = w.startTime;
-              lastId = w.id;
-            }
+            if (s.type === "warmup" || !s.reps || s.reps < 1) continue;
+            reps += s.reps;
+            lastDate = w.startTime;
+            lastId = w.id;
           }
         }
       }
-      return { value: count, unlockedAt: lastDate, triggerWorkoutId: lastId };
+      return { value: reps, unlockedAt: lastDate, triggerWorkoutId: lastId };
+    },
+  },
+  {
+    id: "isometric_fortress",
+    branch: "strength",
+    title: "Isometric Fortress",
+    description: "Hold static calisthenics & core exercises (planks, dead hangs, L-sits, wall sits).",
+    tone: "serious",
+    unit: "min",
+    tiers: { BRONZE: 15, SILVER: 60, GOLD: 180, PLATINUM: 600 },
+    evaluate: (ctx) => {
+      let totalSeconds = 0;
+      let lastDate: Date | undefined;
+      let lastId: string | undefined;
+      for (const w of ctx.workouts) {
+        for (const ex of w.exercises) {
+          const tpl = ctx.templates.get(ex.exerciseTemplateId);
+          if (tpl?.primaryMuscleGroup === "cardio") continue;
+          for (const s of ex.sets) {
+            if (s.type === "warmup" || !s.durationSeconds || s.durationSeconds <= 0) continue;
+            if (s.distanceMeters && s.distanceMeters > 0) continue;
+            totalSeconds += s.durationSeconds;
+            lastDate = w.startTime;
+            lastId = w.id;
+          }
+        }
+      }
+      return {
+        value: Math.round((totalSeconds / 60) * 10) / 10,
+        unlockedAt: lastDate,
+        triggerWorkoutId: lastId,
+      };
     },
   },
   {
@@ -303,6 +342,69 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
       const total = ctx.workouts.reduce((acc, w) => acc + w.totalReps, 0);
       const last = ctx.workouts[ctx.workouts.length - 1];
       return { value: total, unlockedAt: last?.startTime, triggerWorkoutId: last?.id };
+    },
+  },
+  {
+    id: "distance_crusher",
+    branch: "volume",
+    title: "Distance Crusher",
+    description: "Accumulate logged distance across running, rowing, SkiErg, sleds, or cycling (Silver = 42.2 km marathon).",
+    tone: "serious",
+    unit: "km",
+    tiers: { BRONZE: 10, SILVER: 42.2, GOLD: 200, PLATINUM: 1000 },
+    evaluate: (ctx) => {
+      let totalMeters = 0;
+      let lastDate: Date | undefined;
+      let lastId: string | undefined;
+      for (const w of ctx.workouts) {
+        for (const ex of w.exercises) {
+          for (const s of ex.sets) {
+            if (s.distanceMeters && s.distanceMeters > 0) {
+              totalMeters += s.distanceMeters;
+              lastDate = w.startTime;
+              lastId = w.id;
+            }
+          }
+        }
+      }
+      return {
+        value: Math.round((totalMeters / 1000) * 10) / 10,
+        unlockedAt: lastDate,
+        triggerWorkoutId: lastId,
+      };
+    },
+  },
+  {
+    id: "engine_room",
+    branch: "volume",
+    title: "Engine Room",
+    description: "Log cumulative cardio and conditioning duration across all sessions.",
+    tone: "serious",
+    unit: "hours",
+    tiers: { BRONZE: 2, SILVER: 10, GOLD: 30, PLATINUM: 100 },
+    evaluate: (ctx) => {
+      let totalSeconds = 0;
+      let lastDate: Date | undefined;
+      let lastId: string | undefined;
+      for (const w of ctx.workouts) {
+        for (const ex of w.exercises) {
+          const tpl = ctx.templates.get(ex.exerciseTemplateId);
+          const isCardio =
+            tpl?.primaryMuscleGroup === "cardio" || tpl?.type === "distance_duration";
+          for (const s of ex.sets) {
+            if (!s.durationSeconds || s.durationSeconds <= 0) continue;
+            if (!isCardio && !(s.distanceMeters && s.distanceMeters > 0)) continue;
+            totalSeconds += s.durationSeconds;
+            lastDate = w.startTime;
+            lastId = w.id;
+          }
+        }
+      }
+      return {
+        value: Math.round((totalSeconds / 3600) * 10) / 10,
+        unlockedAt: lastDate,
+        triggerWorkoutId: lastId,
+      };
     },
   },
   {
@@ -513,9 +615,73 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     },
   },
 
+  {
+    id: "hybrid_athlete",
+    branch: "mastery",
+    title: "Hybrid Athlete",
+    description: "Complete Hyrox-style sessions combining both resistance/bodyweight work and cardio or distance sets.",
+    tone: "serious",
+    unit: "sessions",
+    tiers: { BRONZE: 1, SILVER: 5, GOLD: 20, PLATINUM: 50 },
+    evaluate: (ctx) => {
+      let count = 0;
+      let lastDate: Date | undefined;
+      let lastId: string | undefined;
+      for (const w of ctx.workouts) {
+        let hasStrength = false;
+        let hasEndurance = false;
+        for (const ex of w.exercises) {
+          const tpl = ctx.templates.get(ex.exerciseTemplateId);
+          for (const s of ex.sets) {
+            if (s.type === "warmup") continue;
+            if ((s.distanceMeters && s.distanceMeters > 0) || tpl?.primaryMuscleGroup === "cardio") {
+              hasEndurance = true;
+            } else if ((s.reps && s.reps >= 1) || (s.weightKg && s.weightKg > 0)) {
+              hasStrength = true;
+            }
+          }
+        }
+        if (hasStrength && hasEndurance) {
+          count++;
+          lastDate = w.startTime;
+          lastId = w.id;
+        }
+      }
+      return { value: count, unlockedAt: lastDate, triggerWorkoutId: lastId };
+    },
+  },
+
   // =========================================================================
   // 5. FUN & SECRETS (CHAOS)
   // =========================================================================
+  {
+    id: "rpe_ten_club",
+    branch: "chaos",
+    title: "RPE Purist",
+    description: "Enable RPE tracking in Hevy and log working sets rated RPE 10.",
+    tone: "fun",
+    secret: true,
+    secretHint: "An optional Hevy setting separates casual loggers from true RPE nerds...",
+    unit: "sets",
+    tiers: { BRONZE: 5, SILVER: 20, GOLD: 50, PLATINUM: 100 },
+    evaluate: (ctx) => {
+      let count = 0;
+      let lastDate: Date | undefined;
+      let lastId: string | undefined;
+      for (const w of ctx.workouts) {
+        for (const ex of w.exercises) {
+          for (const s of ex.sets) {
+            if (s.rpe === 10) {
+              count++;
+              lastDate = w.startTime;
+              lastId = w.id;
+            }
+          }
+        }
+      }
+      return { value: count, unlockedAt: lastDate, triggerWorkoutId: lastId };
+    },
+  },
   {
     id: "gym_vampire",
     branch: "chaos",
