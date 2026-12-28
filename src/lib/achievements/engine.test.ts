@@ -220,4 +220,69 @@ describe("LiftDex Achievement Engine", () => {
     expect(byId.get("rpe_ten_club")?.branch).toBe("chaos");
     expect(byId.get("rpe_ten_club")?.secret).toBe(true);
   });
+
+  it("evaluates PR Hunter, Weighted Calisthenics, Dumbbell/Machine Specialists, Circuits, and High Density", () => {
+    const templates = new Map<string, NormalizedTemplate>([
+      ["db_press", { id: "db_press", title: "Incline Press (Dumbbell)", type: "weight_reps", primaryMuscleGroup: "chest", secondaryMuscleGroups: [], equipment: "dumbbell", isCustom: false }],
+      ["cable_row", { id: "cable_row", title: "Seated Row (Machine)", type: "weight_reps", primaryMuscleGroup: "upper_back", secondaryMuscleGroups: [], equipment: "machine", isCustom: false }],
+      ["w_pullup", { id: "w_pullup", title: "Weighted Pull Up", type: "bodyweight_reps", primaryMuscleGroup: "lats", secondaryMuscleGroups: [], equipment: "none", isCustom: false }],
+    ]);
+
+    const mkSets = (n: number, weightKg: number, reps: number) =>
+      Array.from({ length: n }, () => ({
+        type: "normal" as const,
+        weightKg,
+        reps,
+        distanceMeters: null,
+        durationSeconds: null,
+        rpe: null,
+      }));
+
+    const ctx: EvaluationContext = {
+      templates,
+      bodyWeights: [],
+      workouts: [
+        makeWorkout({
+          id: "w_base",
+          startTime: new Date("2026-10-01T08:00:00Z"),
+          durationMinutes: 30,
+          exercises: [
+            { title: "Incline Press (Dumbbell)", exerciseTemplateId: "db_press", supersetId: 1, sets: mkSets(25, 30, 10) },
+            { title: "Seated Row (Machine)", exerciseTemplateId: "cable_row", supersetId: 1, sets: mkSets(25, 60, 10) },
+            { title: "Weighted Pull Up", exerciseTemplateId: "w_pullup", supersetId: 1, sets: mkSets(10, 15, 6) },
+          ],
+        }),
+        makeWorkout({
+          id: "w_pr1",
+          startTime: new Date("2026-10-08T08:00:00Z"),
+          durationMinutes: 40,
+          exercises: [
+            { title: "Incline Press (Dumbbell)", exerciseTemplateId: "db_press", supersetId: null, sets: mkSets(25, 32, 10) },
+            { title: "Seated Row (Machine)", exerciseTemplateId: "cable_row", supersetId: null, sets: mkSets(25, 65, 10) },
+            { title: "Weighted Pull Up", exerciseTemplateId: "w_pullup", supersetId: null, sets: mkSets(5, 20, 6) },
+          ],
+        }),
+        makeWorkout({
+          id: "w_pr2",
+          startTime: new Date("2026-10-15T08:00:00Z"),
+          durationMinutes: 40,
+          exercises: [
+            { title: "Incline Press (Dumbbell)", exerciseTemplateId: "db_press", supersetId: null, sets: mkSets(5, 34, 10) },
+            { title: "Seated Row (Machine)", exerciseTemplateId: "cable_row", supersetId: null, sets: mkSets(5, 70, 10) },
+          ],
+        }),
+      ],
+    };
+
+    const result = evaluateAllAchievements(ctx);
+    const byId = new Map(result.achievements.map((a) => [a.id, a]));
+
+    expect(byId.get("pr_hunter")?.currentValue).toBe(5);
+    expect(byId.get("pr_hunter")?.tier).toBe("BRONZE");
+    expect(byId.get("weighted_calisthenics")?.tier).toBe("BRONZE");
+    expect(byId.get("dumbbell_specialist")?.tier).toBe("BRONZE");
+    expect(byId.get("machine_architect")?.tier).toBe("BRONZE");
+    expect(byId.get("circuit_builder")?.tier).toBe("BRONZE");
+    expect(byId.get("high_density_engine")?.tier).toBe("BRONZE");
+  });
 });

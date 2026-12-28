@@ -260,6 +260,41 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     },
   },
   {
+    id: "weighted_calisthenics",
+    branch: "strength",
+    title: "Weighted Calisthenics",
+    description: "Log weighted streetlifting sets (weighted pull-ups, dips, chin-ups, or muscle-ups with added load).",
+    tone: "serious",
+    unit: "sets",
+    tiers: { BRONZE: 10, SILVER: 50, GOLD: 150, PLATINUM: 400 },
+    evaluate: (ctx) => {
+      let count = 0;
+      let lastDate: Date | undefined;
+      let lastId: string | undefined;
+      for (const w of ctx.workouts) {
+        for (const ex of w.exercises) {
+          const tpl = ctx.templates.get(ex.exerciseTemplateId);
+          const isBwExercise =
+            tpl?.type === "bodyweight_reps" ||
+            /weighted.*(pull.?up|chin.?up|dip|muscle.?up)|(pull.?up|chin.?up|dip|muscle.?up|traction|dips).*lest/i.test(
+              ex.title
+            ) ||
+            /pull.?up|chin.?up|dip|muscle.?up|traction/i.test(ex.title);
+          if (!isBwExercise) continue;
+          for (const s of ex.sets) {
+            if (s.type === "warmup") continue;
+            if (s.weightKg && s.weightKg > 0 && s.reps && s.reps >= 1) {
+              count++;
+              lastDate = w.startTime;
+              lastId = w.id;
+            }
+          }
+        }
+      }
+      return { value: count, unlockedAt: lastDate, triggerWorkoutId: lastId };
+    },
+  },
+  {
     id: "failure_enjoyer",
     branch: "strength",
     title: "Failure Enjoyer",
@@ -408,6 +443,68 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     },
   },
   {
+    id: "dumbbell_specialist",
+    branch: "volume",
+    title: "Dumbbell Specialist",
+    description: "Complete working sets with dumbbells across your training history.",
+    tone: "serious",
+    unit: "sets",
+    tiers: { BRONZE: 50, SILVER: 250, GOLD: 750, PLATINUM: 2000 },
+    evaluate: (ctx) => {
+      let count = 0;
+      let lastDate: Date | undefined;
+      let lastId: string | undefined;
+      for (const w of ctx.workouts) {
+        for (const ex of w.exercises) {
+          const tpl = ctx.templates.get(ex.exerciseTemplateId);
+          const isDumbbell =
+            tpl?.equipment === "dumbbell" || /dumbbell|haltère|mancuerna/i.test(ex.title);
+          if (!isDumbbell) continue;
+          for (const s of ex.sets) {
+            if (s.type === "warmup") continue;
+            if ((s.reps && s.reps >= 1) || (s.weightKg && s.weightKg > 0)) {
+              count++;
+              lastDate = w.startTime;
+              lastId = w.id;
+            }
+          }
+        }
+      }
+      return { value: count, unlockedAt: lastDate, triggerWorkoutId: lastId };
+    },
+  },
+  {
+    id: "machine_architect",
+    branch: "volume",
+    title: "Machine Architect",
+    description: "Accumulate hypertrophy working sets on machines and cable stations.",
+    tone: "serious",
+    unit: "sets",
+    tiers: { BRONZE: 50, SILVER: 250, GOLD: 750, PLATINUM: 2000 },
+    evaluate: (ctx) => {
+      let count = 0;
+      let lastDate: Date | undefined;
+      let lastId: string | undefined;
+      for (const w of ctx.workouts) {
+        for (const ex of w.exercises) {
+          const tpl = ctx.templates.get(ex.exerciseTemplateId);
+          const isMachine =
+            tpl?.equipment === "machine" || /machine|cable|poulie|polea/i.test(ex.title);
+          if (!isMachine) continue;
+          for (const s of ex.sets) {
+            if (s.type === "warmup") continue;
+            if ((s.reps && s.reps >= 1) || (s.weightKg && s.weightKg > 0)) {
+              count++;
+              lastDate = w.startTime;
+              lastId = w.id;
+            }
+          }
+        }
+      }
+      return { value: count, unlockedAt: lastDate, triggerWorkoutId: lastId };
+    },
+  },
+  {
     id: "marathon_lifter",
     branch: "volume",
     title: "Iron Marathon",
@@ -483,6 +580,51 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
         if (days.has(6) && days.has(0)) count++;
       }
       return { value: count };
+    },
+  },
+  {
+    id: "pr_hunter",
+    branch: "consistency",
+    title: "PR Hunter",
+    description: "Beat your own previous best estimated 1RM on any weighted exercise (progressive overload).",
+    tone: "serious",
+    unit: "PRs",
+    tiers: { BRONZE: 5, SILVER: 25, GOLD: 75, PLATINUM: 200 },
+    evaluate: (ctx) => {
+      const bestE1rmByExercise = new Map<string, number>();
+      let prCount = 0;
+      let lastDate: Date | undefined;
+      let lastId: string | undefined;
+
+      for (const w of ctx.workouts) {
+        // Compute session peak e1RM per exercise so multiple sets in the same workout count as at most 1 PR per exercise
+        const sessionPeaks = new Map<string, number>();
+        for (const ex of w.exercises) {
+          const key = ex.exerciseTemplateId || ex.title.toLowerCase();
+          for (const s of ex.sets) {
+            if (s.type === "warmup" || !s.weightKg || s.weightKg <= 0 || !s.reps || s.reps < 1) {
+              continue;
+            }
+            const e1rm = s.reps === 1 ? s.weightKg : s.weightKg * (1 + s.reps / 30);
+            const prev = sessionPeaks.get(key) ?? 0;
+            if (e1rm > prev) sessionPeaks.set(key, e1rm);
+          }
+        }
+
+        for (const [key, peak] of sessionPeaks.entries()) {
+          const existing = bestE1rmByExercise.get(key);
+          if (existing === undefined) {
+            bestE1rmByExercise.set(key, peak);
+          } else if (peak > existing + 0.25) {
+            bestE1rmByExercise.set(key, peak);
+            prCount++;
+            lastDate = w.startTime;
+            lastId = w.id;
+          }
+        }
+      }
+
+      return { value: prCount, unlockedAt: lastDate, triggerWorkoutId: lastId };
     },
   },
   {
@@ -615,6 +757,63 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     },
   },
 
+  {
+    id: "circuit_builder",
+    branch: "mastery",
+    title: "Circuit Builder",
+    description: "Complete workouts featuring a tri-set or circuit (3+ distinct exercises linked in the same superset).",
+    tone: "serious",
+    unit: "sessions",
+    tiers: { BRONZE: 1, SILVER: 5, GOLD: 15, PLATINUM: 40 },
+    evaluate: (ctx) => {
+      let count = 0;
+      let lastDate: Date | undefined;
+      let lastId: string | undefined;
+      for (const w of ctx.workouts) {
+        const groups = new Map<number, Set<string>>();
+        for (const ex of w.exercises) {
+          if (ex.supersetId === null || ex.supersetId === undefined) continue;
+          if (!groups.has(ex.supersetId)) groups.set(ex.supersetId, new Set());
+          groups.get(ex.supersetId)!.add(ex.exerciseTemplateId || ex.title);
+        }
+        const hasCircuit = Array.from(groups.values()).some((set) => set.size >= 3);
+        if (hasCircuit) {
+          count++;
+          lastDate = w.startTime;
+          lastId = w.id;
+        }
+      }
+      return { value: count, unlockedAt: lastDate, triggerWorkoutId: lastId };
+    },
+  },
+  {
+    id: "high_density_engine",
+    branch: "mastery",
+    title: "High-Density Engine",
+    description: "Maintain a blistering pace of 25+ working sets per hour in sessions lasting at least 20 minutes.",
+    tone: "serious",
+    unit: "sessions",
+    tiers: { BRONZE: 1, SILVER: 5, GOLD: 20, PLATINUM: 50 },
+    evaluate: (ctx) => {
+      let count = 0;
+      let lastDate: Date | undefined;
+      let lastId: string | undefined;
+      for (const w of ctx.workouts) {
+        if (w.durationMinutes < 20) continue;
+        const workingSets = w.exercises.reduce(
+          (acc, ex) => acc + ex.sets.filter((s) => s.type !== "warmup").length,
+          0
+        );
+        const setsPerHour = (workingSets / w.durationMinutes) * 60;
+        if (setsPerHour >= 25) {
+          count++;
+          lastDate = w.startTime;
+          lastId = w.id;
+        }
+      }
+      return { value: count, unlockedAt: lastDate, triggerWorkoutId: lastId };
+    },
+  },
   {
     id: "hybrid_athlete",
     branch: "mastery",
