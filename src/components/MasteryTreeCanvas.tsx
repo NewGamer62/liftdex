@@ -32,48 +32,61 @@ const TREE_TOPOLOGIES: Record<BranchId, TreeTopology> = {
   strength: {
     height: CANVAS_HEIGHT,
     positions: {
-      bench_centurion: { xPct: 17.5, yPx: 82 },
+      bench_centurion: { xPct: 16.5, yPx: 82 },
       squat_monarch: { xPct: 50, yPx: 82 },
-      deadlift_titan: { xPct: 82.5, yPx: 82 },
-      relative_strength: { xPct: 32, yPx: 228 },
-      rpe_ten_club: { xPct: 68, yPx: 228 },
-      failure_enjoyer: { xPct: 50, yPx: 374 },
+      deadlift_titan: { xPct: 83.5, yPx: 82 },
+      gravity_defier: { xPct: 16.5, yPx: 228 },
+      relative_strength: { xPct: 50, yPx: 228 },
+      isometric_fortress: { xPct: 83.5, yPx: 228 },
+      weighted_calisthenics: { xPct: 32, yPx: 374 },
+      failure_enjoyer: { xPct: 68, yPx: 374 },
     },
     edges: [
       ["bench_centurion", "relative_strength"],
       ["squat_monarch", "relative_strength"],
-      ["squat_monarch", "rpe_ten_club"],
-      ["deadlift_titan", "rpe_ten_club"],
+      ["deadlift_titan", "relative_strength"],
+      ["gravity_defier", "weighted_calisthenics"],
+      ["isometric_fortress", "weighted_calisthenics"],
       ["relative_strength", "failure_enjoyer"],
-      ["rpe_ten_club", "failure_enjoyer"],
+      ["isometric_fortress", "failure_enjoyer"],
     ],
   },
   volume: {
     height: CANVAS_HEIGHT,
     positions: {
-      world_lifter: { xPct: 50, yPx: 82 },
-      session_titan: { xPct: 30, yPx: 228 },
-      rep_machine: { xPct: 70, yPx: 228 },
-      marathon_lifter: { xPct: 50, yPx: 374 },
+      world_lifter: { xPct: 16.5, yPx: 82 },
+      rep_machine: { xPct: 50, yPx: 82 },
+      distance_crusher: { xPct: 83.5, yPx: 82 },
+      session_titan: { xPct: 16.5, yPx: 228 },
+      dumbbell_specialist: { xPct: 50, yPx: 228 },
+      engine_room: { xPct: 83.5, yPx: 228 },
+      machine_architect: { xPct: 32, yPx: 374 },
+      marathon_lifter: { xPct: 68, yPx: 374 },
     },
     edges: [
       ["world_lifter", "session_titan"],
-      ["world_lifter", "rep_machine"],
-      ["session_titan", "marathon_lifter"],
-      ["rep_machine", "marathon_lifter"],
+      ["rep_machine", "dumbbell_specialist"],
+      ["distance_crusher", "engine_room"],
+      ["session_titan", "machine_architect"],
+      ["dumbbell_specialist", "machine_architect"],
+      ["dumbbell_specialist", "marathon_lifter"],
+      ["engine_room", "marathon_lifter"],
     ],
   },
   consistency: {
     height: CANVAS_HEIGHT,
     positions: {
-      iron_veteran: { xPct: 50, yPx: 82 },
-      weekly_streak: { xPct: 30, yPx: 228 },
-      weekend_warrior: { xPct: 70, yPx: 228 },
+      iron_veteran: { xPct: 32, yPx: 82 },
+      pr_hunter: { xPct: 68, yPx: 82 },
+      weekly_streak: { xPct: 32, yPx: 228 },
+      weekend_warrior: { xPct: 68, yPx: 228 },
       holiday_lifter: { xPct: 50, yPx: 374 },
     },
     edges: [
       ["iron_veteran", "weekly_streak"],
       ["iron_veteran", "weekend_warrior"],
+      ["pr_hunter", "weekly_streak"],
+      ["pr_hunter", "weekend_warrior"],
       ["weekly_streak", "holiday_lifter"],
       ["weekend_warrior", "holiday_lifter"],
     ],
@@ -81,39 +94,44 @@ const TREE_TOPOLOGIES: Record<BranchId, TreeTopology> = {
   mastery: {
     height: CANVAS_HEIGHT,
     positions: {
-      full_body_explorer: { xPct: 30, yPx: 82 },
-      arsenal_collector: { xPct: 70, yPx: 82 },
-      superset_strategist: { xPct: 30, yPx: 228 },
-      dropset_demon: { xPct: 70, yPx: 228 },
-      custom_architect: { xPct: 50, yPx: 374 },
+      full_body_explorer: { xPct: 16.5, yPx: 82 },
+      arsenal_collector: { xPct: 50, yPx: 82 },
+      custom_architect: { xPct: 83.5, yPx: 82 },
+      superset_strategist: { xPct: 16.5, yPx: 228 },
+      dropset_demon: { xPct: 50, yPx: 228 },
+      circuit_builder: { xPct: 83.5, yPx: 228 },
+      high_density_engine: { xPct: 32, yPx: 374 },
+      hybrid_athlete: { xPct: 68, yPx: 374 },
     },
     edges: [
       ["full_body_explorer", "superset_strategist"],
-      ["full_body_explorer", "dropset_demon"],
       ["arsenal_collector", "dropset_demon"],
-      ["superset_strategist", "custom_architect"],
-      ["dropset_demon", "custom_architect"],
+      ["custom_architect", "circuit_builder"],
+      ["superset_strategist", "high_density_engine"],
+      ["dropset_demon", "high_density_engine"],
+      ["dropset_demon", "hybrid_athlete"],
+      ["circuit_builder", "hybrid_athlete"],
     ],
   },
   chaos: {
     height: CANVAS_HEIGHT,
     positions: {
-      warmup_perfectionist: { xPct: 17.5, yPx: 82 },
+      warmup_perfectionist: { xPct: 16.5, yPx: 82 },
       speedrunner: { xPct: 50, yPx: 82 },
-      no_leg_day_skipped: { xPct: 82.5, yPx: 82 },
-      iron_novelist: { xPct: 17.5, yPx: 228 },
+      no_leg_day_skipped: { xPct: 83.5, yPx: 82 },
+      iron_novelist: { xPct: 16.5, yPx: 228 },
       gym_vampire: { xPct: 50, yPx: 228 },
-      night_owl: { xPct: 82.5, yPx: 228 },
-      back_from_the_dead: { xPct: 32, yPx: 374 },
-      gym_paparazzi: { xPct: 68, yPx: 374 },
+      night_owl: { xPct: 83.5, yPx: 228 },
+      back_from_the_dead: { xPct: 16.5, yPx: 374 },
+      rpe_ten_club: { xPct: 50, yPx: 374 },
+      gym_paparazzi: { xPct: 83.5, yPx: 374 },
     },
     edges: [
       ["warmup_perfectionist", "iron_novelist"],
       ["speedrunner", "gym_vampire"],
       ["no_leg_day_skipped", "night_owl"],
       ["iron_novelist", "back_from_the_dead"],
-      ["gym_vampire", "back_from_the_dead"],
-      ["gym_vampire", "gym_paparazzi"],
+      ["gym_vampire", "rpe_ten_club"],
       ["night_owl", "gym_paparazzi"],
     ],
   },
@@ -153,6 +171,8 @@ const SINGULAR_UNIT_MAP: Record<string, string> = {
   muscles: "muscle",
   types: "type",
   exercises: "exercise",
+  hours: "hour",
+  PRs: "PR",
 };
 
 export function formatMetric(value: number): string {
@@ -209,18 +229,29 @@ export function MasteryTreeCanvas({
     return map;
   }, [achievements]);
 
-  const positionedNodes = useMemo(() => {
-    return achievements.map((ach, idx) => {
+  const { positionedNodes, canvasHeight } = useMemo(() => {
+    const presetYValues = Object.values(topology.positions).map((p) => p.yPx);
+    const maxPresetY = presetYValues.length > 0 ? Math.max(...presetYValues) : 82;
+    let overflowIdx = 0;
+
+    const nodes = achievements.map((ach) => {
       const preset = topology.positions[ach.id];
       if (preset) return { ach, coord: preset };
-      const col = idx % 3;
-      const row = Math.floor(idx / 3);
+      const col = overflowIdx % 3;
+      const row = Math.floor(overflowIdx / 3);
+      overflowIdx++;
       return {
         ach,
-        coord: { xPct: 17.5 + col * 32.5, yPx: 82 + row * 146 },
+        coord: { xPct: 16.5 + col * 33.5, yPx: maxPresetY + 146 + row * 146 },
       };
     });
-  }, [achievements, topology.positions]);
+
+    const maxY = nodes.reduce((acc, n) => Math.max(acc, n.coord.yPx), maxPresetY);
+    return {
+      positionedNodes: nodes,
+      canvasHeight: Math.max(topology.height, maxY + 82),
+    };
+  }, [achievements, topology.height, topology.positions]);
 
   const selected = byId.get(selectedId) ?? achievements[0] ?? null;
   const unlockedInBranch = achievements.filter((a) => a.tier !== "NONE").length;
@@ -258,10 +289,10 @@ export function MasteryTreeCanvas({
         <div className="hidden md:block bg-[var(--bg-canvas)]/40 px-4">
           <div
             className="relative w-full select-none"
-            style={{ height: `${topology.height}px` }}
+            style={{ height: `${canvasHeight}px` }}
           >
             <svg
-              viewBox={`0 0 1000 ${topology.height}`}
+              viewBox={`0 0 1000 ${canvasHeight}`}
               preserveAspectRatio="none"
               className="absolute inset-0 w-full h-full pointer-events-none"
               aria-hidden="true"
