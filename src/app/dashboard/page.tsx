@@ -21,7 +21,7 @@ async function DashboardContent() {
       displayName={profile.displayName}
       workoutCount={profile.workoutCount}
       initialIsPublic={profile.isPublic}
-      hasSyncedBefore={Boolean(profile.lastSyncedAt)}
+      hasSyncedBefore={Boolean(profile.initialSyncCompletedAt)}
       evaluation={profile.evaluation}
     />
   );

@@ -1,11 +1,15 @@
 import { prisma } from "@/lib/prisma";
-import { evaluateAllAchievements } from "@/lib/achievements/engine";
+import { ACHIEVEMENT_CATALOG } from "@/lib/achievements/catalog";
+import { computeLevelFromXp, evaluateAllAchievements, xpForTier } from "@/lib/achievements/engine";
 import { getDemoEvaluation } from "@/lib/achievements/demo";
 import type {
+  BranchId,
+  EvaluatedAchievement,
   EvaluationResult,
   NormalizedExercise,
   NormalizedTemplate,
   NormalizedWorkout,
+  Tier,
 } from "@/lib/achievements/types";
 
 export interface LoadedAthleteProfile {
@@ -14,6 +18,7 @@ export interface LoadedAthleteProfile {
   workoutCount: number;
   isPublic: boolean;
   lastSyncedAt: Date | null;
+  initialSyncCompletedAt: Date | null;
   isDemo: boolean;
   evaluation: EvaluationResult;
 }
@@ -104,6 +109,7 @@ export async function loadProfileByUserId(userId: string): Promise<LoadedAthlete
     workoutCount: user.workouts.length,
     isPublic: user.isPublic,
     lastSyncedAt: user.lastSyncedAt,
+    initialSyncCompletedAt: user.initialSyncCompletedAt,
     isDemo: false,
     evaluation,
   };
@@ -123,6 +129,7 @@ export async function loadPublicProfileByUsername(
       workoutCount: demo.workoutCount,
       isPublic: true,
       lastSyncedAt: null,
+      initialSyncCompletedAt: null,
       isDemo: true,
       evaluation: demo.evaluation,
     };
@@ -148,11 +155,18 @@ export async function loadPublicProfileByUsername(
     workoutCount: user.workouts.length,
     isPublic: true,
     lastSyncedAt: user.lastSyncedAt,
+    initialSyncCompletedAt: user.initialSyncCompletedAt,
     isDemo: false,
     evaluation,
   };
 }
 
+/**
+ * Lightweight profile loader for OG/PNG trophy card generation.
+ * Checks visibility with a scalar-only query BEFORE loading any achievement rows
+ * (eliminates DB amplification on private profiles and username timing side-channels),
+ * and reads precomputed User + UserAchievement rows instead of re-evaluating WorkoutRecord.
+ */
 export async function loadProfileForCard(
   rawUsername: string,
   sessionUserId: string | null
@@ -168,6 +182,7 @@ export async function loadProfileForCard(
       workoutCount: demo.workoutCount,
       isPublic: true,
       lastSyncedAt: null,
+      initialSyncCompletedAt: null,
       isDemo: true,
       evaluation: demo.evaluation,
     };
@@ -177,9 +192,17 @@ export async function loadProfileForCard(
     where: {
       username: { equals: rawUsername.trim(), mode: "insensitive" },
     },
-    include: {
-      workouts: { orderBy: { startTime: "asc" } },
-      bodyWeights: { orderBy: { date: "desc" } },
+    select: {
+      id: true,
+      username: true,
+      name: true,
+      isPublic: true,
+      xp: true,
+      level: true,
+      rpgClass: true,
+      totalWorkoutsSynced: true,
+      lastSyncedAt: true,
+      initialSyncCompletedAt: true,
     },
   });
 
@@ -188,14 +211,93 @@ export async function loadProfileForCard(
     return null;
   }
 
-  const evaluation = await buildEvaluationForUser(user);
+  const [storedAchievements, stats, totalUsers] = await Promise.all([
+    prisma.userAchievement.findMany({
+      where: { userId: user.id },
+      select: {
+        achievementId: true,
+        tier: true,
+        currentValue: true,
+        targetValue: true,
+        unlockedAt: true,
+        triggerWorkoutId: true,
+      },
+    }),
+    prisma.achievementStat.findMany({
+      select: { achievementId: true, unlockedUsersCount: true },
+    }),
+    prisma.user.count(),
+  ]);
+
+  const storedMap = new Map(storedAchievements.map((row) => [row.achievementId, row]));
+  const rarityMap = new Map<string, number>();
+  if (totalUsers > 0) {
+    for (const s of stats) {
+      rarityMap.set(s.achievementId, Math.round((s.unlockedUsersCount / totalUsers) * 1000) / 10);
+    }
+  }
+
+  const branchXp: Record<BranchId, number> = {
+    strength: 0,
+    volume: 0,
+    consistency: 0,
+    mastery: 0,
+    chaos: 0,
+  };
+  const tierCounts = { PLATINUM: 0, GOLD: 0, SILVER: 0, BRONZE: 0 };
+  let unlockedCount = 0;
+
+  const achievements: EvaluatedAchievement[] = ACHIEVEMENT_CATALOG.map((def) => {
+    const stored = storedMap.get(def.id);
+    const tier = (stored?.tier ?? "NONE") as Tier;
+    const xpEarned = xpForTier(tier);
+    branchXp[def.branch] += xpEarned;
+    if (tier !== "NONE") {
+      unlockedCount++;
+      tierCounts[tier]++;
+    }
+
+    return {
+      id: def.id,
+      branch: def.branch,
+      title: def.title,
+      description: def.description,
+      tone: def.tone,
+      secret: Boolean(def.secret),
+      secretHint: def.secretHint,
+      unit: def.unit,
+      tier,
+      currentValue: stored?.currentValue ?? 0,
+      nextTarget: stored?.targetValue ?? def.tiers.BRONZE,
+      tiers: def.tiers,
+      xpEarned,
+      unlockedAt: stored?.unlockedAt ? stored.unlockedAt.toISOString() : null,
+      triggerWorkoutId: stored?.triggerWorkoutId ?? null,
+      rarityPercent: rarityMap.get(def.id),
+    };
+  });
+
+  const { level, currentLevelXp, nextLevelXp } = computeLevelFromXp(user.xp);
+
   return {
     username: user.username,
     displayName: user.name || user.username,
-    workoutCount: user.workouts.length,
+    workoutCount: user.totalWorkoutsSynced,
     isPublic: user.isPublic,
     lastSyncedAt: user.lastSyncedAt,
+    initialSyncCompletedAt: user.initialSyncCompletedAt,
     isDemo: false,
-    evaluation,
+    evaluation: {
+      xp: user.xp,
+      level,
+      currentLevelXp,
+      nextLevelXp,
+      rpgClass: user.rpgClass,
+      branchXp,
+      tierCounts,
+      unlockedCount,
+      totalCount: ACHIEVEMENT_CATALOG.length,
+      achievements,
+    },
   };
 }

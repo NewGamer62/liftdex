@@ -8,6 +8,40 @@ import { loadProfileForCard } from "@/lib/profile/load-profile";
 
 const BRANCH_ORDER: BranchId[] = ["strength", "volume", "consistency", "mastery", "chaos"];
 
+const OG_RATE_LIMIT_WINDOW_MS = 60_000;
+const OG_RATE_LIMIT_MAX_REQUESTS = 30;
+const ogRateLimitStore = new Map<string, { count: number; resetAt: number }>();
+
+function getClientIp(request: NextRequest): string {
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (forwarded) {
+    const first = forwarded.split(",")[0]?.trim();
+    if (first) return first;
+  }
+  return request.headers.get("x-real-ip")?.trim() || "unknown";
+}
+
+function checkOgRateLimit(ip: string, now = Date.now()): { allowed: boolean; retryAfterSec: number } {
+  if (ogRateLimitStore.size > 2000) {
+    for (const [key, entry] of ogRateLimitStore.entries()) {
+      if (entry.resetAt <= now) ogRateLimitStore.delete(key);
+    }
+  }
+  const existing = ogRateLimitStore.get(ip);
+  if (!existing || existing.resetAt <= now) {
+    ogRateLimitStore.set(ip, { count: 1, resetAt: now + OG_RATE_LIMIT_WINDOW_MS });
+    return { allowed: true, retryAfterSec: 0 };
+  }
+  if (existing.count >= OG_RATE_LIMIT_MAX_REQUESTS) {
+    return {
+      allowed: false,
+      retryAfterSec: Math.max(1, Math.ceil((existing.resetAt - now) / 1000)),
+    };
+  }
+  existing.count++;
+  return { allowed: true, retryAfterSec: 0 };
+}
+
 const TIER_RANK: Record<Tier, number> = {
   PLATINUM: 4,
   GOLD: 3,
@@ -221,6 +255,14 @@ export async function GET(
   request: NextRequest,
   context: { params: Promise<{ username: string }> }
 ) {
+  const rate = checkOgRateLimit(getClientIp(request));
+  if (!rate.allowed) {
+    return new Response("Too many requests", {
+      status: 429,
+      headers: { "Retry-After": String(rate.retryAfterSec) },
+    });
+  }
+
   const { username } = await context.params;
   let sessionUserId: string | null = null;
   try {
@@ -241,8 +283,8 @@ export async function GET(
   if (download) {
     const safeName = sanitizeFilenameSegment(profile.username);
     headers.set("Content-Disposition", `attachment; filename="liftdex-${safeName}-${format}.png"`);
-    headers.set("Cache-Control", "no-store");
-  } else if (!profile.isPublic) {
+  }
+  if (!profile.isPublic) {
     headers.set("Cache-Control", "private, no-store");
   } else {
     headers.set("Cache-Control", "public, max-age=300, stale-while-revalidate=600");

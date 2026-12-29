@@ -80,31 +80,59 @@ export async function refreshHevyToken(refreshToken: string): Promise<HevyTokenR
 
 /**
  * Returns a valid Bearer access token for a user, transparently rotating the
- * single-use refresh token if the current access token is near expiry.
+ * single-use refresh token atomically under a per-user PostgreSQL advisory lock
+ * if the current access token is near expiry.
  */
 export async function getValidAccessToken(userId: string): Promise<string> {
   const env = getServerEnv();
-  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
-
-  const now = Date.now();
-  if (user.tokenExpiresAt.getTime() - now > TOKEN_REFRESH_BUFFER_MS) {
-    return decryptToken(user.encryptedAccessToken, env.ENCRYPTION_KEY);
-  }
-
-  const currentRefresh = decryptToken(user.encryptedRefreshToken, env.ENCRYPTION_KEY);
-  const refreshed = await refreshHevyToken(currentRefresh);
-
-  const newExpiresAt = new Date(Date.now() + refreshed.expires_in * 1000);
-  await prisma.user.update({
+  const user = await prisma.user.findUniqueOrThrow({
     where: { id: userId },
-    data: {
-      encryptedAccessToken: encryptToken(refreshed.access_token, env.ENCRYPTION_KEY),
-      encryptedRefreshToken: encryptToken(refreshed.refresh_token, env.ENCRYPTION_KEY),
-      tokenExpiresAt: newExpiresAt,
+    select: {
+      encryptedAccessToken: true,
+      tokenExpiresAt: true,
     },
   });
 
-  return refreshed.access_token;
+  if (user.tokenExpiresAt.getTime() - Date.now() > TOKEN_REFRESH_BUFFER_MS) {
+    return decryptToken(user.encryptedAccessToken, env.ENCRYPTION_KEY);
+  }
+
+  return prisma.$transaction(
+    async (tx) => {
+      const lockKey = `hevy-token:${userId}`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`;
+
+      const fresh = await tx.user.findUniqueOrThrow({
+        where: { id: userId },
+        select: {
+          encryptedAccessToken: true,
+          encryptedRefreshToken: true,
+          tokenExpiresAt: true,
+        },
+      });
+
+      // Another concurrent request may have already rotated the token while we waited
+      if (fresh.tokenExpiresAt.getTime() - Date.now() > TOKEN_REFRESH_BUFFER_MS) {
+        return decryptToken(fresh.encryptedAccessToken, env.ENCRYPTION_KEY);
+      }
+
+      const currentRefresh = decryptToken(fresh.encryptedRefreshToken, env.ENCRYPTION_KEY);
+      const refreshed = await refreshHevyToken(currentRefresh);
+
+      const newExpiresAt = new Date(Date.now() + refreshed.expires_in * 1000);
+      await tx.user.update({
+        where: { id: userId },
+        data: {
+          encryptedAccessToken: encryptToken(refreshed.access_token, env.ENCRYPTION_KEY),
+          encryptedRefreshToken: encryptToken(refreshed.refresh_token, env.ENCRYPTION_KEY),
+          tokenExpiresAt: newExpiresAt,
+        },
+      });
+
+      return refreshed.access_token;
+    },
+    { maxWait: 10_000, timeout: 15_000 }
+  );
 }
 
 async function hevyGet<T>(accessToken: string, path: string, schema: z.ZodType<T>): Promise<T> {

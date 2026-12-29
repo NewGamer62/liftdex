@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 import type { EvaluationResult } from "@/lib/achievements/types";
 import { LiftDexExplorer } from "./LiftDexExplorer";
@@ -25,8 +26,10 @@ export function DashboardWorkspace({
   hasSyncedBefore,
   evaluation,
 }: DashboardWorkspaceProps) {
+  const router = useRouter();
   const [isPublic, setIsPublic] = useState(initialIsPublic);
   const [enablingPublic, setEnablingPublic] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [revealOpen, setRevealOpen] = useState(false);
 
   const pendingAutoRevealRef = useRef(false);
@@ -72,6 +75,16 @@ export function DashboardWorkspace({
     }
   }, []);
 
+  const handleLogout = useCallback(async () => {
+    setLoggingOut(true);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } finally {
+      router.push("/");
+      router.refresh();
+    }
+  }, [router]);
+
   return (
     <>
       <LiftDexExplorer
@@ -89,13 +102,15 @@ export function DashboardWorkspace({
               onVisibilityChange={setIsPublic}
             />
             <SyncButton autoSync={!hasSyncedBefore} onSyncSuccess={handleSyncSuccess} />
-            <a
-              href="/api/auth/logout"
-              className="focus-ring inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-lg bg-[var(--bg-card)] hover:bg-[var(--bg-raised)] border border-[var(--border-control)] text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors duration-150"
+            <button
+              type="button"
+              onClick={() => void handleLogout()}
+              disabled={loggingOut}
+              className="focus-ring inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-lg bg-[var(--bg-card)] hover:bg-[var(--bg-raised)] disabled:opacity-60 border border-[var(--border-control)] text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors duration-150 cursor-pointer"
             >
               <LogOut className="w-4 h-4" strokeWidth={1.5} />
               <span className="hidden md:inline">Log out</span>
-            </a>
+            </button>
           </div>
         }
       />
