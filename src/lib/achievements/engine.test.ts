@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ACHIEVEMENT_CATALOG } from "./catalog";
 import { evaluateAllAchievements, computeLevelFromXp, resolveTier } from "./engine";
 import type { EvaluationContext, NormalizedTemplate, NormalizedWorkout } from "./types";
 
@@ -284,5 +285,14 @@ describe("LiftDex Achievement Engine", () => {
     expect(byId.get("machine_architect")?.tier).toBe("BRONZE");
     expect(byId.get("circuit_builder")?.tier).toBe("BRONZE");
     expect(byId.get("high_density_engine")?.tier).toBe("BRONZE");
+  });
+
+  it("contains exactly 38 achievements with strictly ascending tier thresholds", () => {
+    expect(ACHIEVEMENT_CATALOG).toHaveLength(38);
+    for (const def of ACHIEVEMENT_CATALOG) {
+      expect(def.tiers.BRONZE).toBeLessThan(def.tiers.SILVER);
+      expect(def.tiers.SILVER).toBeLessThan(def.tiers.GOLD);
+      expect(def.tiers.GOLD).toBeLessThan(def.tiers.PLATINUM);
+    }
   });
 });

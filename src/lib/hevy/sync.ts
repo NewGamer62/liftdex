@@ -140,6 +140,46 @@ async function syncExerciseTemplatesIfNeeded(accessToken: string) {
   }
 }
 
+export async function refreshAchievementStats(): Promise<void> {
+  const grouped = await prisma.userAchievement.groupBy({
+    by: ["achievementId", "tier"],
+    where: { tier: { not: "NONE" } },
+    _count: { userId: true },
+  });
+
+  const statsMap = new Map<string, { unlocked: number; platinum: number }>();
+  for (const row of grouped) {
+    const entry = statsMap.get(row.achievementId) ?? { unlocked: 0, platinum: 0 };
+    entry.unlocked += row._count.userId;
+    if (row.tier === "PLATINUM") entry.platinum += row._count.userId;
+    statsMap.set(row.achievementId, entry);
+  }
+
+  const activeIds = Array.from(statsMap.keys());
+  if (activeIds.length === 0) {
+    await prisma.achievementStat.deleteMany();
+  } else {
+    await prisma.achievementStat.deleteMany({
+      where: { achievementId: { notIn: activeIds } },
+    });
+  }
+
+  for (const [achievementId, counts] of statsMap.entries()) {
+    await prisma.achievementStat.upsert({
+      where: { achievementId },
+      update: {
+        unlockedUsersCount: counts.unlocked,
+        platinumUsersCount: counts.platinum,
+      },
+      create: {
+        achievementId,
+        unlockedUsersCount: counts.unlocked,
+        platinumUsersCount: counts.platinum,
+      },
+    });
+  }
+}
+
 export async function recomputeUserAchievements(userId: string) {
   const [records, templates, bodyWeights] = await Promise.all([
     prisma.workoutRecord.findMany({
@@ -224,34 +264,7 @@ export async function recomputeUserAchievements(userId: string) {
   });
 
   // Refresh global rarity stats asynchronously-safe
-  const grouped = await prisma.userAchievement.groupBy({
-    by: ["achievementId", "tier"],
-    where: { tier: { not: "NONE" } },
-    _count: { userId: true },
-  });
-
-  const statsMap = new Map<string, { unlocked: number; platinum: number }>();
-  for (const row of grouped) {
-    const entry = statsMap.get(row.achievementId) ?? { unlocked: 0, platinum: 0 };
-    entry.unlocked += row._count.userId;
-    if (row.tier === "PLATINUM") entry.platinum += row._count.userId;
-    statsMap.set(row.achievementId, entry);
-  }
-
-  for (const [achievementId, counts] of statsMap.entries()) {
-    await prisma.achievementStat.upsert({
-      where: { achievementId },
-      update: {
-        unlockedUsersCount: counts.unlocked,
-        platinumUsersCount: counts.platinum,
-      },
-      create: {
-        achievementId,
-        unlockedUsersCount: counts.unlocked,
-        platinumUsersCount: counts.platinum,
-      },
-    });
-  }
+  await refreshAchievementStats();
 
   return evaluation;
 }

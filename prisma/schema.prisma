@@ -24,7 +24,7 @@ model User {
   weightUnit            String   @default("kg")
   distanceUnit          String   @default("kilometers")
   isPro                 Boolean  @default(false)
-  isPublic              Boolean  @default(true)
+  isPublic              Boolean  @default(false)
 
   // Encrypted Hevy OAuth tokens (AES-256-GCM)
   encryptedAccessToken  String

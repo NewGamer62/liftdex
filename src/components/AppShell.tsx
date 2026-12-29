@@ -294,6 +294,36 @@ export function AppShell({
         <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
           {children}
         </main>
+
+        {/* Compliance & Documentation Footer */}
+        <footer className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-4 border-t border-[var(--border-hairline)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+          <p>
+            LiftDex is an independent companion for Hevy - not affiliated with, run, or endorsed by
+            Hevy.
+          </p>
+          <nav aria-label="Footer links" className="flex items-center gap-4 shrink-0">
+            <Link
+              href="/methodology"
+              className="hover:text-[var(--text-primary)] transition-colors duration-150"
+            >
+              Methodology
+            </Link>
+            <Link
+              href="/privacy"
+              className="hover:text-[var(--text-primary)] transition-colors duration-150"
+            >
+              Privacy &amp; Data
+            </Link>
+            <a
+              href="https://github.com/NewGamer62/liftdex"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-[var(--text-primary)] transition-colors duration-150"
+            >
+              GitHub
+            </a>
+          </nav>
+        </footer>
       </div>
     </div>
   );

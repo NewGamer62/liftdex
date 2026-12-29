@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRight, Lock } from "lucide-react";
 import { loadPublicProfileByUsername } from "@/lib/profile/load-profile";
 import { LiftDexExplorer } from "@/components/LiftDexExplorer";
+import { TrophyCardExportButton } from "@/components/TrophyCardExportButton";
 
 interface PublicProfilePageProps {
   params: Promise<{ username: string }>;
@@ -84,14 +85,17 @@ async function PublicProfileContent({ params }: PublicProfilePageProps) {
       evaluation={profile.evaluation}
       isDemo={profile.isDemo}
       headerActions={
-        <a
-          href="/api/auth/login"
-          className="focus-ring inline-flex items-center gap-1.5 h-9 px-3 sm:px-3.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-sm font-medium transition-colors duration-150 whitespace-nowrap"
-        >
-          <span className="sm:hidden">Connect</span>
-          <span className="hidden sm:inline">Connect with Hevy</span>
-          <ArrowRight className="w-4 h-4 hidden sm:inline" strokeWidth={1.5} />
-        </a>
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <TrophyCardExportButton username={profile.username} isPublic />
+          <a
+            href="/api/auth/login"
+            className="focus-ring inline-flex items-center gap-1.5 h-9 px-3 sm:px-3.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-sm font-medium transition-colors duration-150 whitespace-nowrap"
+          >
+            <span className="sm:hidden">Connect</span>
+            <span className="hidden sm:inline">Connect with Hevy</span>
+            <ArrowRight className="w-4 h-4 hidden sm:inline" strokeWidth={1.5} />
+          </a>
+        </div>
       }
     />
   );

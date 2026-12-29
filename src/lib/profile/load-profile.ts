@@ -122,7 +122,7 @@ export async function loadPublicProfileByUsername(
       displayName: demo.displayName,
       workoutCount: demo.workoutCount,
       isPublic: true,
-      lastSyncedAt: new Date(),
+      lastSyncedAt: null,
       isDemo: true,
       evaluation: demo.evaluation,
     };
@@ -147,6 +147,53 @@ export async function loadPublicProfileByUsername(
     displayName: user.name || user.username,
     workoutCount: user.workouts.length,
     isPublic: true,
+    lastSyncedAt: user.lastSyncedAt,
+    isDemo: false,
+    evaluation,
+  };
+}
+
+export async function loadProfileForCard(
+  rawUsername: string,
+  sessionUserId: string | null
+): Promise<LoadedAthleteProfile | null> {
+  const normalized = rawUsername.trim().toLowerCase();
+  if (!normalized) return null;
+
+  if (normalized === "demo" || normalized === "alex_iron") {
+    const demo = getDemoEvaluation();
+    return {
+      username: demo.username,
+      displayName: demo.displayName,
+      workoutCount: demo.workoutCount,
+      isPublic: true,
+      lastSyncedAt: null,
+      isDemo: true,
+      evaluation: demo.evaluation,
+    };
+  }
+
+  const user = await prisma.user.findFirst({
+    where: {
+      username: { equals: rawUsername.trim(), mode: "insensitive" },
+    },
+    include: {
+      workouts: { orderBy: { startTime: "asc" } },
+      bodyWeights: { orderBy: { date: "desc" } },
+    },
+  });
+
+  if (!user) return null;
+  if (!user.isPublic && (sessionUserId === null || user.id !== sessionUserId)) {
+    return null;
+  }
+
+  const evaluation = await buildEvaluationForUser(user);
+  return {
+    username: user.username,
+    displayName: user.name || user.username,
+    workoutCount: user.workouts.length,
+    isPublic: user.isPublic,
     lastSyncedAt: user.lastSyncedAt,
     isDemo: false,
     evaluation,
