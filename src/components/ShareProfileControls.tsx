@@ -2,24 +2,38 @@
 
 import { useState } from "react";
 import { Check, ExternalLink, Globe, Lock, Share2 } from "lucide-react";
+import { TrophyCardExportButton } from "./TrophyCardExportButton";
 
 interface ShareProfileControlsProps {
   username: string;
   initialIsPublic: boolean;
+  isPublic?: boolean;
+  onVisibilityChange?: (next: boolean) => void;
 }
 
 export function ShareProfileControls({
   username,
   initialIsPublic,
+  isPublic: controlledIsPublic,
+  onVisibilityChange,
 }: ShareProfileControlsProps) {
-  const [isPublic, setIsPublic] = useState(initialIsPublic);
+  const [internalIsPublic, setInternalIsPublic] = useState(initialIsPublic);
   const [saving, setSaving] = useState(false);
   const [copied, setCopied] = useState(false);
+
+  const isPublic = controlledIsPublic ?? internalIsPublic;
+  const setIsPublic = (next: boolean) => {
+    if (controlledIsPublic === undefined) {
+      setInternalIsPublic(next);
+    }
+    onVisibilityChange?.(next);
+  };
 
   const profilePath = `/u/${encodeURIComponent(username)}`;
 
   async function toggleVisibility() {
-    const next = !isPublic;
+    const prev = isPublic;
+    const next = !prev;
     setSaving(true);
     setIsPublic(next);
     try {
@@ -29,10 +43,10 @@ export function ShareProfileControls({
         body: JSON.stringify({ isPublic: next }),
       });
       if (!res.ok) {
-        setIsPublic(!next);
+        setIsPublic(prev);
       }
     } catch {
-      setIsPublic(!next);
+      setIsPublic(prev);
     } finally {
       setSaving(false);
     }
@@ -51,6 +65,8 @@ export function ShareProfileControls({
 
   return (
     <div className="flex items-center gap-1.5">
+      <TrophyCardExportButton username={username} isPublic={isPublic} />
+
       <button
         type="button"
         onClick={toggleVisibility}

@@ -16,6 +16,7 @@ import {
   formatMetricWithUnit,
 } from "./MasteryTreeCanvas";
 import { MedalEmblem } from "./MedalEmblem";
+import { TrophyRevealModal } from "./TrophyRevealModal";
 
 interface LiftDexExplorerProps {
   username: string;
@@ -84,6 +85,7 @@ export function LiftDexExplorer({
   const [sortMode, setSortMode] = useState<DexSort>("progress");
   const [searchQuery, setSearchQuery] = useState("");
   const [demoNoticeDismissed, setDemoNoticeDismissed] = useState(false);
+  const [demoRevealOpen, setDemoRevealOpen] = useState(false);
 
   const branchAchievements = useMemo(
     () => evaluation.achievements.filter((a) => a.branch === activeBranch),
@@ -202,18 +204,27 @@ export function LiftDexExplorer({
           <div className="space-y-6">
             {/* Compact dismissible demo notice — Overview only */}
             {isDemo && !demoNoticeDismissed && (
-              <div className="rounded-xl px-4 py-2.5 bg-[var(--bg-card)] border border-[var(--border-control)] flex items-center justify-between gap-3 text-sm">
+              <div className="rounded-xl px-4 py-2.5 bg-[var(--bg-card)] border border-[var(--border-control)] flex flex-wrap items-center justify-between gap-3 text-sm">
                 <p className="text-[var(--text-secondary)] leading-snug">
                   Viewing demo profile <span className="font-mono text-[var(--text-primary)]">@{username}</span>. Connect your Hevy account with read-only OAuth to evaluate your own logbook.
                 </p>
-                <button
-                  type="button"
-                  onClick={() => setDemoNoticeDismissed(true)}
-                  aria-label="Dismiss demo notice"
-                  className="focus-ring inline-flex items-center justify-center w-7 h-7 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-raised)] transition-colors duration-150 shrink-0 cursor-pointer"
-                >
-                  <X className="w-4 h-4" strokeWidth={1.5} />
-                </button>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setDemoRevealOpen(true)}
+                    className="focus-ring inline-flex items-center h-7 px-2.5 rounded-md bg-[var(--bg-raised)] hover:bg-[var(--bg-canvas)] border border-[var(--border-control)] text-xs font-medium text-[var(--text-primary)] transition-colors duration-150 cursor-pointer whitespace-nowrap"
+                  >
+                    Preview Trophy Reveal
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDemoNoticeDismissed(true)}
+                    aria-label="Dismiss demo notice"
+                    className="focus-ring inline-flex items-center justify-center w-7 h-7 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-raised)] transition-colors duration-150 shrink-0 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" strokeWidth={1.5} />
+                  </button>
+                </div>
               </div>
             )}
 
@@ -745,6 +756,18 @@ export function LiftDexExplorer({
           </div>
         )}
       </div>
+      {isDemo && (
+        <TrophyRevealModal
+          open={demoRevealOpen}
+          onClose={() => setDemoRevealOpen(false)}
+          username={username}
+          displayName={displayName}
+          workoutCount={workoutCount}
+          evaluation={evaluation}
+          isPublic
+          isDemo
+        />
+      )}
     </AppShell>
   );
 }
