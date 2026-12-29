@@ -1,16 +1,55 @@
 import { cookies } from "next/headers";
 import { getServerEnv } from "@/lib/env";
 import { signSessionValue, verifySessionValue } from "@/lib/crypto";
+import { prisma } from "@/lib/prisma";
 
 export const SESSION_COOKIE_NAME = "liftdex_session";
 export const OAUTH_STATE_COOKIE_NAME = "liftdex_oauth_state";
 
-const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30; // 30 days
+export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30; // 30 days
 const STATE_MAX_AGE_SECONDS = 60 * 10; // 10 minutes
 
-export async function setSessionCookie(userId: string): Promise<void> {
+export interface ParsedSessionPayload {
+  userId: string;
+  sessionVersion: number;
+  exp: number;
+}
+
+export function buildSignedSessionToken(
+  userId: string,
+  sessionVersion: number,
+  secret: string,
+  nowSeconds = Math.floor(Date.now() / 1000)
+): string {
+  const exp = nowSeconds + SESSION_MAX_AGE_SECONDS;
+  return signSessionValue(`${userId}:${sessionVersion}:${exp}`, secret);
+}
+
+export function parseSignedSessionToken(
+  raw: string,
+  secret: string,
+  nowSeconds = Math.floor(Date.now() / 1000)
+): ParsedSessionPayload | null {
+  const verified = verifySessionValue(raw, secret);
+  if (!verified) return null;
+
+  const parts = verified.split(":");
+  if (parts.length !== 3) return null;
+
+  const [userId, versionStr, expStr] = parts;
+  if (!userId) return null;
+
+  const sessionVersion = Number(versionStr);
+  const exp = Number(expStr);
+  if (!Number.isInteger(sessionVersion) || sessionVersion < 1) return null;
+  if (!Number.isInteger(exp) || exp <= nowSeconds) return null;
+
+  return { userId, sessionVersion, exp };
+}
+
+export async function setSessionCookie(userId: string, sessionVersion = 1): Promise<void> {
   const env = getServerEnv();
-  const signed = signSessionValue(userId, env.SESSION_SECRET);
+  const signed = buildSignedSessionToken(userId, sessionVersion, env.SESSION_SECRET);
   const store = await cookies();
   store.set(SESSION_COOKIE_NAME, signed, {
     httpOnly: true,
@@ -25,8 +64,20 @@ export async function getSessionUserId(): Promise<string | null> {
   const store = await cookies();
   const raw = store.get(SESSION_COOKIE_NAME)?.value;
   if (!raw) return null;
+
   const env = getServerEnv();
-  return verifySessionValue(raw, env.SESSION_SECRET);
+  const payload = parseSignedSessionToken(raw, env.SESSION_SECRET);
+  if (!payload) return null;
+
+  const user = await prisma.user.findUnique({
+    where: { id: payload.userId },
+    select: { id: true, sessionVersion: true },
+  });
+  if (!user || user.sessionVersion !== payload.sessionVersion) {
+    return null;
+  }
+
+  return user.id;
 }
 
 export async function clearSessionCookie(): Promise<void> {

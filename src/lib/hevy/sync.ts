@@ -16,6 +16,20 @@ import type {
   NormalizedWorkout,
 } from "@/lib/achievements/types";
 
+export const SYNC_COOLDOWN_MS = 60 * 1000;
+export const SYNC_LOCK_STALE_MS = 5 * 60 * 1000;
+
+export class SyncConflictError extends Error {
+  constructor(
+    public status: 401 | 409 | 429,
+    message: string,
+    public retryAfterSeconds?: number
+  ) {
+    super(message);
+    this.name = "SyncConflictError";
+  }
+}
+
 export function normalizeHevyWorkout(w: HevyWorkout): NormalizedWorkout {
   const startTime = new Date(w.start_time);
   const endTime = new Date(w.end_time);
@@ -180,7 +194,10 @@ export async function refreshAchievementStats(): Promise<void> {
   }
 }
 
-export async function recomputeUserAchievements(userId: string) {
+export async function recomputeUserAchievements(
+  userId: string,
+  options: { updateLastSyncedAt?: boolean; markInitialSyncCompleted?: boolean } = {}
+) {
   const [records, templates, bodyWeights] = await Promise.all([
     prisma.workoutRecord.findMany({
       where: { userId },
@@ -228,40 +245,47 @@ export async function recomputeUserAchievements(userId: string) {
     bodyWeights: bodyWeights.map((b) => ({ date: b.date, weightKg: b.weightKg })),
   });
 
-  await prisma.$transaction(async (tx) => {
-    await tx.user.update({
-      where: { id: userId },
-      data: {
-        xp: evaluation.xp,
-        level: evaluation.level,
-        rpgClass: evaluation.rpgClass,
-        totalWorkoutsSynced: normalizedWorkouts.length,
-        lastSyncedAt: new Date(),
-      },
-    });
-
-    for (const ach of evaluation.achievements) {
-      await tx.userAchievement.upsert({
-        where: { userId_achievementId: { userId, achievementId: ach.id } },
-        update: {
-          tier: ach.tier as AchievementTier,
-          currentValue: ach.currentValue,
-          targetValue: ach.nextTarget,
-          unlockedAt: ach.unlockedAt ? new Date(ach.unlockedAt) : null,
-          triggerWorkoutId: ach.triggerWorkoutId,
-        },
-        create: {
-          userId,
-          achievementId: ach.id,
-          tier: ach.tier as AchievementTier,
-          currentValue: ach.currentValue,
-          targetValue: ach.nextTarget,
-          unlockedAt: ach.unlockedAt ? new Date(ach.unlockedAt) : null,
-          triggerWorkoutId: ach.triggerWorkoutId,
+  const now = new Date();
+  await prisma.$transaction(
+    async (tx) => {
+      await tx.user.update({
+        where: { id: userId },
+        data: {
+          xp: evaluation.xp,
+          level: evaluation.level,
+          rpgClass: evaluation.rpgClass,
+          totalWorkoutsSynced: normalizedWorkouts.length,
+          ...(options.updateLastSyncedAt ? { lastSyncedAt: now } : {}),
+          ...(options.markInitialSyncCompleted ? { initialSyncCompletedAt: now } : {}),
         },
       });
-    }
-  });
+
+      await Promise.all(
+        evaluation.achievements.map((ach) =>
+          tx.userAchievement.upsert({
+            where: { userId_achievementId: { userId, achievementId: ach.id } },
+            update: {
+              tier: ach.tier as AchievementTier,
+              currentValue: ach.currentValue,
+              targetValue: ach.nextTarget,
+              unlockedAt: ach.unlockedAt ? new Date(ach.unlockedAt) : null,
+              triggerWorkoutId: ach.triggerWorkoutId,
+            },
+            create: {
+              userId,
+              achievementId: ach.id,
+              tier: ach.tier as AchievementTier,
+              currentValue: ach.currentValue,
+              targetValue: ach.nextTarget,
+              unlockedAt: ach.unlockedAt ? new Date(ach.unlockedAt) : null,
+              triggerWorkoutId: ach.triggerWorkoutId,
+            },
+          })
+        )
+      );
+    },
+    { maxWait: 10_000, timeout: 15_000 }
+  );
 
   // Refresh global rarity stats asynchronously-safe
   await refreshAchievementStats();
@@ -270,45 +294,87 @@ export async function recomputeUserAchievements(userId: string) {
 }
 
 export async function syncUserFromHevy(userId: string) {
-  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
-  const accessToken = await getValidAccessToken(userId);
+  const now = new Date();
+  const staleBefore = new Date(now.getTime() - SYNC_LOCK_STALE_MS);
+  const cooldownBefore = new Date(now.getTime() - SYNC_COOLDOWN_MS);
 
-  await syncExerciseTemplatesIfNeeded(accessToken);
+  const acquired = await prisma.user.updateMany({
+    where: {
+      id: userId,
+      AND: [
+        { OR: [{ syncingSince: null }, { syncingSince: { lt: staleBefore } }] },
+        { OR: [{ lastSyncedAt: null }, { lastSyncedAt: { lt: cooldownBefore } }] },
+      ],
+    },
+    data: { syncingSince: now },
+  });
 
-  // Sync body weight (optional scope — swallow 403 gracefully if user didn't grant it)
-  try {
-    const bm = await fetchHevyBodyMeasurementsPage(accessToken, 1, 10);
-    for (const entry of bm.body_measurements) {
-      if (typeof entry.weight_kg === "number" && entry.weight_kg > 0) {
-        await prisma.bodyWeightEntry.upsert({
-          where: { userId_date: { userId, date: entry.date } },
-          update: { weightKg: entry.weight_kg },
-          create: { userId, date: entry.date, weightKg: entry.weight_kg },
-        });
-      }
+  if (acquired.count === 0) {
+    const existing = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { syncingSince: true, lastSyncedAt: true },
+    });
+    if (!existing) {
+      throw new SyncConflictError(401, "Unauthorized");
     }
-  } catch {
-    // Scope read-body-measurement may not be granted; relative strength badge simply stays locked.
+    if (existing.syncingSince && existing.syncingSince >= staleBefore) {
+      throw new SyncConflictError(409, "A sync is already in progress. Please wait.");
+    }
+    const elapsedMs = existing.lastSyncedAt ? now.getTime() - existing.lastSyncedAt.getTime() : 0;
+    const retryAfterSeconds = Math.max(1, Math.ceil((SYNC_COOLDOWN_MS - elapsedMs) / 1000));
+    throw new SyncConflictError(
+      429,
+      `Please wait ${retryAfterSeconds}s before syncing again.`,
+      retryAfterSeconds
+    );
   }
 
-  // Incremental sync via /v1/workouts/events if already synced once; otherwise full paginated import
-  if (user.lastSyncedAt) {
-    let page = 1;
-    let pageCount = 1;
-    const sinceIso = user.lastSyncedAt.toISOString();
-    while (page <= pageCount && page <= 50) {
-      const res = await fetchHevyWorkoutEventsPage(accessToken, sinceIso, page, 10);
-      pageCount = res.page_count;
-      for (const ev of res.events) {
-        if (ev.type === "updated") {
-          await upsertWorkoutRecord(userId, ev.workout);
-        } else if (ev.type === "deleted") {
-          await prisma.workoutRecord.deleteMany({ where: { id: ev.id, userId } });
+  try {
+    const user = await prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { id: true, lastSyncedAt: true, initialSyncCompletedAt: true },
+    });
+    const accessToken = await getValidAccessToken(userId);
+
+    await syncExerciseTemplatesIfNeeded(accessToken);
+
+    // Sync body weight (optional scope — swallow 403 gracefully if user didn't grant it)
+    try {
+      const bm = await fetchHevyBodyMeasurementsPage(accessToken, 1, 10);
+      for (const entry of bm.body_measurements) {
+        if (typeof entry.weight_kg === "number" && entry.weight_kg > 0) {
+          await prisma.bodyWeightEntry.upsert({
+            where: { userId_date: { userId, date: entry.date } },
+            update: { weightKg: entry.weight_kg },
+            create: { userId, date: entry.date, weightKg: entry.weight_kg },
+          });
         }
       }
-      page++;
+    } catch {
+      // Scope read-body-measurement may not be granted; relative strength badge simply stays locked.
     }
-  } else {
+
+    // Incremental sync only when a full historical import has already completed
+    const isIncremental = Boolean(user.initialSyncCompletedAt && user.lastSyncedAt);
+    if (isIncremental && user.lastSyncedAt) {
+      let page = 1;
+      let pageCount = 1;
+      const sinceIso = user.lastSyncedAt.toISOString();
+      while (page <= pageCount && page <= 50) {
+        const res = await fetchHevyWorkoutEventsPage(accessToken, sinceIso, page, 10);
+        pageCount = res.page_count;
+        for (const ev of res.events) {
+          if (ev.type === "updated") {
+            await upsertWorkoutRecord(userId, ev.workout);
+          } else if (ev.type === "deleted") {
+            await prisma.workoutRecord.deleteMany({ where: { id: ev.id, userId } });
+          }
+        }
+        page++;
+      }
+      return await recomputeUserAchievements(userId, { updateLastSyncedAt: true });
+    }
+
     let page = 1;
     let pageCount = 1;
     while (page <= pageCount && page <= 150) {
@@ -319,9 +385,19 @@ export async function syncUserFromHevy(userId: string) {
       }
       page++;
     }
-  }
 
-  return recomputeUserAchievements(userId);
+    return await recomputeUserAchievements(userId, {
+      updateLastSyncedAt: true,
+      markInitialSyncCompleted: true,
+    });
+  } finally {
+    await prisma.user
+      .updateMany({
+        where: { id: userId, syncingSince: now },
+        data: { syncingSince: null },
+      })
+      .catch(() => {});
+  }
 }
 
 export async function syncSingleWorkoutFromWebhook(hevyUserId: string, workoutId: string) {
@@ -331,5 +407,7 @@ export async function syncSingleWorkoutFromWebhook(hevyUserId: string, workoutId
   const accessToken = await getValidAccessToken(user.id);
   const workout = await fetchHevyWorkoutById(accessToken, workoutId);
   await upsertWorkoutRecord(user.id, workout);
+  // Do NOT update lastSyncedAt or initialSyncCompletedAt so a webhook arriving
+  // before the first manual sync cannot skip the full historical import.
   return recomputeUserAchievements(user.id);
 }

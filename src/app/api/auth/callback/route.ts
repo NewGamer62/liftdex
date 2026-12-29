@@ -56,7 +56,7 @@ export async function GET(request: NextRequest) {
       },
     });
 
-    await setSessionCookie(user.id);
+    await setSessionCookie(user.id, user.sessionVersion);
     return NextResponse.redirect(new URL("/dashboard?sync=auto", env.NEXT_PUBLIC_APP_URL));
   } catch (err) {
     console.error("[OAuth callback error]", err);

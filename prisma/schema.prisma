@@ -31,9 +31,14 @@ model User {
   encryptedRefreshToken String
   tokenExpiresAt        DateTime
 
+  // Session revocation
+  sessionVersion        Int      @default(1)
+
   // Sync metadata
-  lastSyncedAt          DateTime?
-  totalWorkoutsSynced   Int      @default(0)
+  initialSyncCompletedAt DateTime?
+  lastSyncedAt           DateTime?
+  syncingSince           DateTime?
+  totalWorkoutsSynced    Int      @default(0)
 
   // RPG profile state
   xp                    Int      @default(0)
