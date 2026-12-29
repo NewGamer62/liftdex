@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Check, Copy, Download, X } from "lucide-react";
 import type { CardFormat } from "@/lib/profile/card-format";
 
@@ -73,13 +74,15 @@ export function TrophyCardExportButton({
         <span className="hidden sm:inline">Export card</span>
       </button>
 
-      {open && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="trophy-card-modal-title"
-        >
+      {open &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="trophy-card-modal-title"
+          >
           <div
             className="fixed inset-0 bg-black/70 backdrop-blur-[2px]"
             onClick={() => setOpen(false)}
@@ -194,8 +197,9 @@ export function TrophyCardExportButton({
               </a>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </>
   );
 }
