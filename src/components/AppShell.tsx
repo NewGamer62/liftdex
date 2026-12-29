@@ -19,6 +19,7 @@ interface AppShellProps {
   workoutCount: number;
   evaluation: EvaluationResult;
   isDemo?: boolean;
+  homeHref?: string;
   headerActions?: ReactNode;
   children: ReactNode;
 }
@@ -47,6 +48,7 @@ export function AppShell({
   workoutCount,
   evaluation,
   isDemo = false,
+  homeHref = "/",
   headerActions,
   children,
 }: AppShellProps) {
@@ -81,7 +83,14 @@ export function AppShell({
     <div className="flex flex-col h-full bg-[var(--bg-sidebar)] text-[var(--text-primary)]">
       {/* Brand header */}
       <div className="h-14 px-4 flex items-center justify-between border-b border-[var(--border-hairline)] shrink-0">
-        <Link href="/" className="focus-ring flex items-center gap-2.5 rounded-md">
+        <Link
+          href={homeHref}
+          onClick={() => {
+            onSelectView("overview");
+            setMobileOpen(false);
+          }}
+          className="focus-ring flex items-center gap-2.5 rounded-md"
+        >
           <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" className="shrink-0">
             <rect width="24" height="24" rx="6" fill="var(--accent)" />
             <path

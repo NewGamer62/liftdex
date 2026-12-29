@@ -24,6 +24,7 @@ interface LiftDexExplorerProps {
   workoutCount: number;
   evaluation: EvaluationResult;
   isDemo?: boolean;
+  homeHref?: string;
   headerActions?: ReactNode;
 }
 
@@ -74,6 +75,7 @@ export function LiftDexExplorer({
   workoutCount,
   evaluation,
   isDemo = false,
+  homeHref = "/",
   headerActions,
 }: LiftDexExplorerProps) {
   const [activeView, setActiveView] = useState<WorkspaceView>("overview");
@@ -196,6 +198,7 @@ export function LiftDexExplorer({
       workoutCount={workoutCount}
       evaluation={evaluation}
       isDemo={isDemo}
+      homeHref={homeHref}
       headerActions={headerActions}
     >
       <div className="space-y-6">

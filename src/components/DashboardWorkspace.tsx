@@ -79,6 +79,7 @@ export function DashboardWorkspace({
         displayName={displayName}
         workoutCount={workoutCount}
         evaluation={evaluation}
+        homeHref="/dashboard"
         headerActions={
           <div className="flex items-center gap-1.5 sm:gap-2">
             <ShareProfileControls
