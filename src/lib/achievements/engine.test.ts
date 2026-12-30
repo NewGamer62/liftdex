@@ -287,8 +287,138 @@ describe("LiftDex Achievement Engine", () => {
     expect(byId.get("high_density_engine")?.tier).toBe("BRONZE");
   });
 
-  it("contains exactly 38 achievements with strictly ascending tier thresholds", () => {
-    expect(ACHIEVEMENT_CATALOG).toHaveLength(38);
+  it("unlocks 'That Used to Be My PR' when a former all-time working-set PR later becomes a warmup set", () => {
+    const ctx: EvaluationContext = {
+      templates: new Map(),
+      bodyWeights: [],
+      workouts: [
+        makeWorkout({
+          id: "w_july",
+          title: "July Push",
+          startTime: new Date("2026-07-05T10:00:00Z"),
+          exercises: [
+            {
+              title: "Bench Press (Barbell)",
+              exerciseTemplateId: "79D0BB3A",
+              supersetId: null,
+              sets: [
+                { type: "warmup", weightKg: 40, reps: 10, distanceMeters: null, durationSeconds: null, rpe: null },
+                { type: "normal", weightKg: 60, reps: 5, distanceMeters: null, durationSeconds: null, rpe: 9.5 },
+              ],
+            },
+          ],
+        }),
+        // Same-workout or lighter warmups must not qualify
+        makeWorkout({
+          id: "w_aug",
+          title: "August Push",
+          startTime: new Date("2026-08-10T10:00:00Z"),
+          exercises: [
+            {
+              title: "Bench Press (Barbell)",
+              exerciseTemplateId: "79D0BB3A",
+              supersetId: null,
+              sets: [
+                { type: "warmup", weightKg: 50, reps: 8, distanceMeters: null, durationSeconds: null, rpe: null },
+                { type: "normal", weightKg: 75, reps: 5, distanceMeters: null, durationSeconds: null, rpe: 9 },
+              ],
+            },
+          ],
+        }),
+        makeWorkout({
+          id: "w_dec",
+          title: "December Push",
+          startTime: new Date("2026-12-01T10:00:00Z"),
+          exercises: [
+            {
+              title: "Bench Press (Barbell)",
+              exerciseTemplateId: "79D0BB3A",
+              supersetId: null,
+              sets: [
+                { type: "warmup", weightKg: 60, reps: 10, distanceMeters: null, durationSeconds: null, rpe: null },
+                { type: "normal", weightKg: 90, reps: 5, distanceMeters: null, durationSeconds: null, rpe: 8.5 },
+              ],
+            },
+          ],
+        }),
+      ],
+    };
+
+    const result = evaluateAllAchievements(ctx);
+    const ach = result.achievements.find((a) => a.id === "old_pr_warmup");
+
+    expect(ach?.secret).toBe(true);
+    expect(ach?.branch).toBe("chaos");
+    expect(ach?.tier).toBe("BRONZE");
+    expect(ach?.currentValue).toBe(1);
+    expect(ach?.triggerWorkoutId).toBe("w_dec");
+    expect(ach?.comparison).toEqual({
+      exerciseTitle: "Bench Press (Barbell)",
+      before: {
+        label: "Former PR",
+        workoutTitle: "July Push",
+        date: "2026-07-05T10:00:00.000Z",
+        weightKg: 60,
+        reps: 5,
+      },
+      after: {
+        label: "Now a Warmup",
+        workoutTitle: "December Push",
+        date: "2026-12-01T10:00:00.000Z",
+        weightKg: 60,
+        reps: 10,
+      },
+    });
+  });
+
+  it("does not unlock 'That Used to Be My PR' from a warmup in the same session or lighter than prior PRs", () => {
+    const ctx: EvaluationContext = {
+      templates: new Map(),
+      bodyWeights: [],
+      workouts: [
+        makeWorkout({
+          id: "w_single",
+          startTime: new Date("2026-07-05T10:00:00Z"),
+          exercises: [
+            {
+              title: "Squat (Barbell)",
+              exerciseTemplateId: "D04AC939",
+              supersetId: null,
+              sets: [
+                { type: "warmup", weightKg: 100, reps: 5, distanceMeters: null, durationSeconds: null, rpe: null },
+                { type: "normal", weightKg: 100, reps: 5, distanceMeters: null, durationSeconds: null, rpe: 8 },
+              ],
+            },
+          ],
+        }),
+        makeWorkout({
+          id: "w_next",
+          startTime: new Date("2026-07-12T10:00:00Z"),
+          exercises: [
+            {
+              title: "Squat (Barbell)",
+              exerciseTemplateId: "D04AC939",
+              supersetId: null,
+              sets: [
+                { type: "warmup", weightKg: 90, reps: 5, distanceMeters: null, durationSeconds: null, rpe: null },
+                { type: "normal", weightKg: 110, reps: 5, distanceMeters: null, durationSeconds: null, rpe: 8.5 },
+              ],
+            },
+          ],
+        }),
+      ],
+    };
+
+    const result = evaluateAllAchievements(ctx);
+    const ach = result.achievements.find((a) => a.id === "old_pr_warmup");
+
+    expect(ach?.tier).toBe("NONE");
+    expect(ach?.currentValue).toBe(0);
+    expect(ach?.comparison).toBeUndefined();
+  });
+
+  it("contains exactly 39 achievements with strictly ascending tier thresholds", () => {
+    expect(ACHIEVEMENT_CATALOG).toHaveLength(39);
     for (const def of ACHIEVEMENT_CATALOG) {
       expect(def.tiers.BRONZE).toBeLessThan(def.tiers.SILVER);
       expect(def.tiers.SILVER).toBeLessThan(def.tiers.GOLD);

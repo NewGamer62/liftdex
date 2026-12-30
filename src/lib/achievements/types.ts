@@ -63,10 +63,25 @@ export interface TierThresholds {
   PLATINUM: number;
 }
 
+export interface WorkoutComparisonSide {
+  label: string;
+  workoutTitle: string;
+  date: string;
+  weightKg: number;
+  reps: number;
+}
+
+export interface AchievementComparison {
+  exerciseTitle: string;
+  before: WorkoutComparisonSide;
+  after: WorkoutComparisonSide;
+}
+
 export interface AchievementEvalOutput {
   value: number;
   unlockedAt?: Date | null;
   triggerWorkoutId?: string | null;
+  comparison?: AchievementComparison;
 }
 
 export interface AchievementDefinition {
@@ -99,6 +114,7 @@ export interface EvaluatedAchievement {
   unlockedAt: string | null;
   triggerWorkoutId: string | null;
   rarityPercent?: number;
+  comparison?: AchievementComparison;
 }
 
 export interface EvaluationResult {

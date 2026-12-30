@@ -1047,4 +1047,174 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
       return { value: count };
     },
   },
+  {
+    id: "old_pr_warmup",
+    branch: "chaos",
+    title: "That Used to Be My PR",
+    description: "Log a warmup set at or above a weight that was once your all-time heaviest working set on that same exercise.",
+    tone: "fun",
+    secret: true,
+    secretHint: "One day, the weight that used to be your heaviest working set becomes your warmup.",
+    unit: "exercises",
+    tiers: { BRONZE: 1, SILVER: 3, GOLD: 6, PLATINUM: 12 },
+    evaluate: (ctx) => {
+      interface PrRecord {
+        weightKg: number;
+        reps: number;
+        workoutId: string;
+        workoutTitle: string;
+        date: Date;
+        exerciseTitle: string;
+      }
+      interface WarmupPrMatch {
+        exerciseTitle: string;
+        before: PrRecord;
+        after: {
+          weightKg: number;
+          reps: number;
+          workoutId: string;
+          workoutTitle: string;
+          date: Date;
+        };
+      }
+
+      const historyByExercise = new Map<string, { bestWorkingKg: number; prs: PrRecord[] }>();
+      const matchesByExercise = new Map<string, WarmupPrMatch>();
+      let latestUnlockDate: Date | undefined;
+      let latestTriggerId: string | undefined;
+
+      for (const w of ctx.workouts) {
+        // Group sets by exercise key within this workout so same-session working sets never match same-session warmups
+        const workoutExercises = new Map<string, { title: string; sets: typeof w.exercises[number]["sets"] }>();
+        for (const ex of w.exercises) {
+          const key = ex.exerciseTemplateId || ex.title.toLowerCase().trim();
+          if (!key) continue;
+          const existing = workoutExercises.get(key);
+          if (existing) {
+            existing.sets = existing.sets.concat(ex.sets);
+          } else {
+            workoutExercises.set(key, { title: ex.title, sets: [...ex.sets] });
+          }
+        }
+
+        for (const [key, { title, sets }] of workoutExercises) {
+          const state = historyByExercise.get(key) ?? { bestWorkingKg: 0, prs: [] };
+
+          // 1. Check warmup sets against strictly prior all-time working-set PRs
+          if (state.prs.length > 0) {
+            for (const s of sets) {
+              if (s.type !== "warmup") continue;
+              const weight = s.weightKg ?? 0;
+              const reps = s.reps ?? 0;
+              if (weight <= 0 || reps < 1) continue;
+
+              // Find the highest former all-time PR matched or exceeded by this warmup
+              let matchedPr: PrRecord | null = null;
+              for (const pr of state.prs) {
+                if (weight >= pr.weightKg && (!matchedPr || pr.weightKg > matchedPr.weightKg)) {
+                  matchedPr = pr;
+                }
+              }
+
+              if (matchedPr) {
+                const prev = matchesByExercise.get(key);
+                if (
+                  !prev ||
+                  matchedPr.weightKg > prev.before.weightKg ||
+                  (matchedPr.weightKg === prev.before.weightKg && weight > prev.after.weightKg)
+                ) {
+                  matchesByExercise.set(key, {
+                    exerciseTitle: title || matchedPr.exerciseTitle,
+                    before: matchedPr,
+                    after: {
+                      weightKg: weight,
+                      reps,
+                      workoutId: w.id,
+                      workoutTitle: w.title,
+                      date: w.startTime,
+                    },
+                  });
+                }
+                if (!prev) {
+                  latestUnlockDate = w.startTime;
+                  latestTriggerId = w.id;
+                }
+              }
+            }
+          }
+
+          // 2. Update all-time working-set PR history after evaluating this workout's warmups
+          let bestInWorkout: { weightKg: number; reps: number } | null = null;
+          for (const s of sets) {
+            if (s.type === "warmup") continue;
+            const weight = s.weightKg ?? 0;
+            const reps = s.reps ?? 0;
+            if (weight <= 0 || reps < 1) continue;
+            if (
+              !bestInWorkout ||
+              weight > bestInWorkout.weightKg ||
+              (weight === bestInWorkout.weightKg && reps > bestInWorkout.reps)
+            ) {
+              bestInWorkout = { weightKg: weight, reps };
+            }
+          }
+
+          if (bestInWorkout && bestInWorkout.weightKg > state.bestWorkingKg) {
+            state.bestWorkingKg = bestInWorkout.weightKg;
+            state.prs.push({
+              weightKg: bestInWorkout.weightKg,
+              reps: bestInWorkout.reps,
+              workoutId: w.id,
+              workoutTitle: w.title,
+              date: w.startTime,
+              exerciseTitle: title,
+            });
+            historyByExercise.set(key, state);
+          }
+        }
+      }
+
+      if (matchesByExercise.size === 0) {
+        return { value: 0 };
+      }
+
+      // Showcase the most impressive qualified exercise (heaviest warmup, then heaviest former PR)
+      let showcase: WarmupPrMatch | null = null;
+      for (const match of matchesByExercise.values()) {
+        if (
+          !showcase ||
+          match.after.weightKg > showcase.after.weightKg ||
+          (match.after.weightKg === showcase.after.weightKg &&
+            match.before.weightKg > showcase.before.weightKg)
+        ) {
+          showcase = match;
+        }
+      }
+
+      return {
+        value: matchesByExercise.size,
+        unlockedAt: latestUnlockDate ?? showcase?.after.date,
+        triggerWorkoutId: latestTriggerId ?? showcase?.after.workoutId,
+        comparison: showcase
+          ? {
+              exerciseTitle: showcase.exerciseTitle,
+              before: {
+                label: "Former PR",
+                workoutTitle: showcase.before.workoutTitle,
+                date: showcase.before.date.toISOString(),
+                weightKg: showcase.before.weightKg,
+                reps: showcase.before.reps,
+              },
+              after: {
+                label: "Now a Warmup",
+                workoutTitle: showcase.after.workoutTitle,
+                date: showcase.after.date.toISOString(),
+                weightKg: showcase.after.weightKg,
+                reps: showcase.after.reps,
+              },
+            }
+          : undefined,
+      };
+    },
+  },
 ];

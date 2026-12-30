@@ -114,7 +114,7 @@ const TREE_TOPOLOGIES: Record<BranchId, TreeTopology> = {
     ],
   },
   chaos: {
-    height: CANVAS_HEIGHT,
+    height: 602,
     positions: {
       warmup_perfectionist: { xPct: 16.5, yPx: 82 },
       speedrunner: { xPct: 50, yPx: 82 },
@@ -125,6 +125,7 @@ const TREE_TOPOLOGIES: Record<BranchId, TreeTopology> = {
       back_from_the_dead: { xPct: 16.5, yPx: 374 },
       rpe_ten_club: { xPct: 50, yPx: 374 },
       gym_paparazzi: { xPct: 83.5, yPx: 374 },
+      old_pr_warmup: { xPct: 50, yPx: 520 },
     },
     edges: [
       ["warmup_perfectionist", "iron_novelist"],
@@ -133,6 +134,8 @@ const TREE_TOPOLOGIES: Record<BranchId, TreeTopology> = {
       ["iron_novelist", "back_from_the_dead"],
       ["gym_vampire", "rpe_ten_club"],
       ["night_owl", "gym_paparazzi"],
+      ["back_from_the_dead", "old_pr_warmup"],
+      ["rpe_ten_club", "old_pr_warmup"],
     ],
   },
 };
@@ -580,6 +583,50 @@ const AchievementInspector = forwardRef<HTMLElement, { ach: EvaluatedAchievement
         ) : (
           <div className="rounded-lg p-3.5 bg-[var(--bg-raised)] border border-[var(--border-control)] text-xs text-[var(--text-secondary)]">
             Thresholds stay hidden until the Bronze tier is earned
+          </div>
+        )}
+
+        {/* Side-by-Side Workout Comparison Evidence (e.g. "That Used to Be My PR") */}
+        {!isHiddenSecret && ach.comparison && (
+          <div className="rounded-xl p-3.5 bg-[var(--bg-canvas)]/70 border border-[var(--border-control)] space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
+                Workout proof
+              </span>
+              <span className="text-xs font-medium text-[var(--text-primary)] truncate">
+                {ach.comparison.exerciseTitle}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="rounded-lg p-2.5 bg-[var(--bg-raised)] border border-[var(--border-hairline)] space-y-1 min-w-0">
+                <span className="inline-block text-[10px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
+                  {ach.comparison.before.label}
+                </span>
+                <p className="text-sm font-mono tabular-nums font-medium text-[var(--text-primary)]">
+                  {formatMetric(ach.comparison.before.weightKg)} kg × {ach.comparison.before.reps}
+                </p>
+                <p className="text-xs text-[var(--text-secondary)] truncate">
+                  {ach.comparison.before.workoutTitle}
+                </p>
+                <p className="text-[11px] font-mono tabular-nums text-[var(--text-muted)]">
+                  {formatDate(ach.comparison.before.date)}
+                </p>
+              </div>
+              <div className="rounded-lg p-2.5 bg-[var(--bg-raised)] border border-[var(--accent)]/50 space-y-1 min-w-0">
+                <span className="inline-block text-[10px] font-medium uppercase tracking-wider text-[var(--accent-text)]">
+                  {ach.comparison.after.label}
+                </span>
+                <p className="text-sm font-mono tabular-nums font-medium text-[var(--text-primary)]">
+                  {formatMetric(ach.comparison.after.weightKg)} kg × {ach.comparison.after.reps}
+                </p>
+                <p className="text-xs text-[var(--text-secondary)] truncate">
+                  {ach.comparison.after.workoutTitle}
+                </p>
+                <p className="text-[11px] font-mono tabular-nums text-[var(--text-muted)]">
+                  {formatDate(ach.comparison.after.date)}
+                </p>
+              </div>
+            </div>
           </div>
         )}
 
