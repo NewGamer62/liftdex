@@ -128,6 +128,7 @@ export function evaluateAllAchievements(
       unlockedAt: tier !== "NONE" && raw.unlockedAt ? raw.unlockedAt.toISOString() : null,
       triggerWorkoutId: tier !== "NONE" ? (raw.triggerWorkoutId ?? null) : null,
       rarityPercent: rarityMap?.get(def.id),
+      comparison: tier !== "NONE" ? raw.comparison : undefined,
     };
   });
 

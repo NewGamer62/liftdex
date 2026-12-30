@@ -54,11 +54,17 @@ export function getDemoEvaluation(): {
                 title: "Bench Press (Barbell)",
                 exerciseTemplateId: "bench",
                 supersetId: null,
-                sets: [
-                  { type: "warmup", weightKg: 60, reps: 10, distanceMeters: null, durationSeconds: null, rpe: null },
-                  { type: "normal", weightKg: i >= 50 ? 102.5 : 90, reps: 5, distanceMeters: null, durationSeconds: null, rpe: 9.5 },
-                  { type: "failure", weightKg: 85, reps: 8, distanceMeters: null, durationSeconds: null, rpe: 10 },
-                ],
+                sets:
+                  i < 6
+                    ? [
+                        { type: "warmup", weightKg: 40, reps: 10, distanceMeters: null, durationSeconds: null, rpe: null },
+                        { type: "normal", weightKg: 60, reps: 5, distanceMeters: null, durationSeconds: null, rpe: 9.5 },
+                      ]
+                    : [
+                        { type: "warmup", weightKg: 60, reps: 10, distanceMeters: null, durationSeconds: null, rpe: null },
+                        { type: "normal", weightKg: i >= 50 ? 102.5 : 90, reps: 5, distanceMeters: null, durationSeconds: null, rpe: 9.5 },
+                        { type: "failure", weightKg: 85, reps: 8, distanceMeters: null, durationSeconds: null, rpe: 10 },
+                      ],
               },
               {
                 title: "Seated Cable Row",
@@ -126,6 +132,7 @@ export function getDemoEvaluation(): {
     ["no_leg_day_skipped", 9.7],
     ["dropset_demon", 12.9],
     ["custom_architect", 27.5],
+    ["old_pr_warmup", 7.4],
   ]);
 
   const evaluation = evaluateAllAchievements(

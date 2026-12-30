@@ -17,7 +17,7 @@ No login is required to evaluate the full interface and card generator. Judges c
 4. **Inspect the 5 Mastery Trees** via **Mastery trees** in the sidebar.
    Click any node to open the 4-tier threshold inspector (Bronze, Silver, Gold, Platinum). Toggle light/dark mode from the header.
 5. **Filter the Trophy Dex** via **Trophy dex** in the sidebar.
-   Verify all **38 achievements** (including hidden secret badges in *Fun & Secrets*).
+   Verify all **39 achievements** (including hidden secret badges in *Fun & Secrets*).
 6. **Review Methodology & Privacy**:
    - `https://liftdex.vercel.app/methodology` documents the exact XP formula, RPG class assignment, language-independent Hevy `exercise_template_id` matching (`79D0BB3A`, `D04AC939`, `C6272009`), and rarity percentage calculation.
    - `https://liftdex.vercel.app/privacy` documents read-only OAuth scopes, AES-256-GCM encryption, private-by-default profiles, and 1-click permanent account deletion.

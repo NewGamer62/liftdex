@@ -6,7 +6,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 export const metadata: Metadata = {
   title: "Methodology — LiftDex",
   description:
-    "Exact deterministic rules behind LiftDex's 38 achievements, XP curve, RPG classes, multi-language exercise matching, and community rarity stats.",
+    "Exact deterministic rules behind LiftDex's 39 achievements, XP curve, RPG classes, multi-language exercise matching, and community rarity stats.",
 };
 
 const TIER_ROWS = [
@@ -59,11 +59,11 @@ export default function MethodologyPage() {
 
         <section className="hevy-card rounded-xl p-6 space-y-4">
           <h2 className="text-base font-medium text-[var(--text-primary)]">
-            1. 38 achievements across 5 branches
+            1. 39 achievements across 5 branches
           </h2>
           <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
             Each trophy tracks a single measurable training metric across four progressive tiers:
-            Bronze, Silver, Gold, and Platinum (152 total milestones). Re-running the engine on the
+            Bronze, Silver, Gold, and Platinum (156 total milestones). Re-running the engine on the
             same workout history always yields the exact same tiers and XP.
           </p>
           <div className="overflow-x-auto">
