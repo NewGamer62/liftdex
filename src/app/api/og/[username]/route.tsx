@@ -84,22 +84,25 @@ function renderHeader(username: string, compact = false) {
   return (
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%" }}>
       <div style={{ display: "flex", alignItems: "center", gap: compact ? "12px" : "14px" }}>
-        <div
-          style={{
-            width: compact ? "36px" : "44px",
-            height: compact ? "36px" : "44px",
-            borderRadius: compact ? "8px" : "10px",
-            backgroundColor: "#1780EA",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            color: "#FFFFFF",
-            fontSize: compact ? "18px" : "22px",
-            fontWeight: 700,
-          }}
+        <svg
+          width={compact ? 38 : 46}
+          height={compact ? 38 : 46}
+          viewBox="0 0 32 32"
+          fill="none"
         >
-          L
-        </div>
+          <path
+            d="M14.5 2.4a3 3 0 0 1 3 0l9.3 5.4a3 3 0 0 1 1.5 2.6v11.2a3 3 0 0 1-1.5 2.6l-9.3 5.4a3 3 0 0 1-3 0l-9.3-5.4a3 3 0 0 1-1.5-2.6V10.4a3 3 0 0 1 1.5-2.6l9.3-5.4Z"
+            fill="#1370D2"
+          />
+          <path
+            d="M5.5 16h6.3M20.2 16h6.3"
+            stroke="#FFFFFF"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+          />
+          <circle cx="16" cy="16" r="4.2" stroke="#FFFFFF" strokeWidth="2.4" />
+          <circle cx="16" cy="16" r="1.4" fill="#FFFFFF" />
+        </svg>
         <div style={{ display: "flex", alignItems: "baseline", gap: "10px" }}>
           <span style={{ fontSize: compact ? "24px" : "30px", fontWeight: 600, color: "#F3F4F6" }}>
             LiftDex
