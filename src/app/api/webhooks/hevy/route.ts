@@ -2,17 +2,31 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getServerEnv } from "@/lib/env";
 import { verifyHevyWebhookSignature } from "@/lib/crypto";
-import { syncSingleWorkoutFromWebhook } from "@/lib/hevy/sync";
+import {
+  deleteSingleWorkoutFromWebhook,
+  syncSingleWorkoutFromWebhook,
+} from "@/lib/hevy/sync";
+
+const MAX_WEBHOOK_BODY_BYTES = 65_536; // 64 KB
 
 const webhookPayloadSchema = z.object({
   type: z.string(),
-  workoutId: z.string(),
-  userId: z.string(),
+  workoutId: z.string().min(1),
+  userId: z.string().min(1),
 });
 
 export async function POST(request: NextRequest) {
-  const env = getServerEnv();
+  const contentLength = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(contentLength) && contentLength > MAX_WEBHOOK_BODY_BYTES) {
+    return NextResponse.json({ error: "Payload too large" }, { status: 413 });
+  }
+
   const rawBody = await request.text();
+  if (Buffer.byteLength(rawBody, "utf8") > MAX_WEBHOOK_BODY_BYTES) {
+    return NextResponse.json({ error: "Payload too large" }, { status: 413 });
+  }
+
+  const env = getServerEnv();
   const signature = request.headers.get("hevy-signature");
 
   if (!verifyHevyWebhookSignature(rawBody, signature, env.HEVY_CLIENT_SECRET)) {
@@ -26,12 +40,18 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
   }
 
-  if (parsed.type === "workout.created") {
+  if (parsed.type === "workout.created" || parsed.type === "workout.updated") {
     try {
       await syncSingleWorkoutFromWebhook(parsed.userId, parsed.workoutId);
     } catch (err) {
       console.error("[Webhook sync error]", err);
-      // Still return 200 if user doesn't exist or transient issue? Better 500 so Hevy retries up to 3x.
+      return NextResponse.json({ error: "Sync failed" }, { status: 500 });
+    }
+  } else if (parsed.type === "workout.deleted") {
+    try {
+      await deleteSingleWorkoutFromWebhook(parsed.userId, parsed.workoutId);
+    } catch (err) {
+      console.error("[Webhook delete error]", err);
       return NextResponse.json({ error: "Sync failed" }, { status: 500 });
     }
   }

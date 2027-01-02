@@ -1,4 +1,10 @@
-import type { AchievementDefinition, BranchId, EvaluationContext, NormalizedWorkout } from "./types";
+import type {
+  AchievementDefinition,
+  BranchId,
+  EvaluationContext,
+  NormalizedWorkout,
+  TierThresholds,
+} from "./types";
 
 export const BRANCH_META: Record<
   BranchId,
@@ -52,23 +58,61 @@ function getMondayTimestamp(date: Date): number {
   return d.getTime();
 }
 
-function computeLongestWeeklyStreak(workouts: NormalizedWorkout[]): number {
-  if (workouts.length === 0) return 0;
-  const mondays = Array.from(new Set(workouts.map((w) => getMondayTimestamp(w.startTime)))).sort(
-    (a, b) => a - b
-  );
+function toOffsetDate(date: Date, offsetMinutes = 0): Date {
+  if (!offsetMinutes) return date;
+  return new Date(date.getTime() + offsetMinutes * 60_000);
+}
+
+function findTierCrossing(
+  steps: Array<{ value: number; date: Date; workoutId: string }>,
+  tiers: TierThresholds
+): { unlockedAt?: Date; triggerWorkoutId?: string } {
+  if (steps.length === 0) return {};
+  const finalValue = steps[steps.length - 1].value;
+  let targetThreshold: number | null = null;
+  if (finalValue >= tiers.PLATINUM) targetThreshold = tiers.PLATINUM;
+  else if (finalValue >= tiers.GOLD) targetThreshold = tiers.GOLD;
+  else if (finalValue >= tiers.SILVER) targetThreshold = tiers.SILVER;
+  else if (finalValue >= tiers.BRONZE) targetThreshold = tiers.BRONZE;
+
+  if (targetThreshold === null) return {};
+  const hit = steps.find((s) => s.value >= targetThreshold);
+  return hit ? { unlockedAt: hit.date, triggerWorkoutId: hit.workoutId } : {};
+}
+
+function computeLongestWeeklyStreak(
+  workouts: NormalizedWorkout[],
+  offsetMinutes = 0
+): { longest: number; unlockedAt?: Date; triggerWorkoutId?: string } {
+  if (workouts.length === 0) return { longest: 0 };
+  const weekToWorkout = new Map<number, NormalizedWorkout>();
+  for (const w of workouts) {
+    const monday = getMondayTimestamp(toOffsetDate(w.startTime, offsetMinutes));
+    if (!weekToWorkout.has(monday)) {
+      weekToWorkout.set(monday, w);
+    }
+  }
+  const mondays = Array.from(weekToWorkout.keys()).sort((a, b) => a - b);
   const ONE_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
   let longest = 1;
   let current = 1;
+  let bestWorkout = weekToWorkout.get(mondays[0]);
   for (let i = 1; i < mondays.length; i++) {
     if (mondays[i] - mondays[i - 1] === ONE_WEEK_MS) {
       current++;
-      if (current > longest) longest = current;
+      if (current > longest) {
+        longest = current;
+        bestWorkout = weekToWorkout.get(mondays[i]);
+      }
     } else {
       current = 1;
     }
   }
-  return longest;
+  return {
+    longest,
+    unlockedAt: bestWorkout?.startTime,
+    triggerWorkoutId: bestWorkout?.id,
+  };
 }
 
 // Official language-independent Hevy exercise_template_ids for the Big 3
@@ -179,7 +223,10 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
       for (const w of ctx.workouts) {
         for (const ex of w.exercises) {
           const tpl = ctx.templates.get(ex.exerciseTemplateId);
-          if (tpl && tpl.equipment !== "barbell") continue;
+          const isBarbell = tpl
+            ? tpl.equipment === "barbell"
+            : /\b(barbell|barre|barra)\b/i.test(ex.title);
+          if (!isBarbell) continue;
           for (const s of ex.sets) {
             if (s.type === "warmup" || !s.weightKg || !s.reps) continue;
             const ratio = s.weightKg / bw;
@@ -333,13 +380,19 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     unit: "tons",
     tiers: { BRONZE: 50, SILVER: 250, GOLD: 1000, PLATINUM: 5000 },
     evaluate: (ctx) => {
-      const totalKg = ctx.workouts.reduce((acc, w) => acc + w.totalVolumeKg, 0);
-      const last = ctx.workouts[ctx.workouts.length - 1];
-      return {
-        value: Math.round((totalKg / 1000) * 10) / 10,
-        unlockedAt: last?.startTime,
-        triggerWorkoutId: last?.id,
-      };
+      let totalKg = 0;
+      const steps: Array<{ value: number; date: Date; workoutId: string }> = [];
+      for (const w of ctx.workouts) {
+        totalKg += w.totalVolumeKg;
+        steps.push({
+          value: Math.round((totalKg / 1000) * 10) / 10,
+          date: w.startTime,
+          workoutId: w.id,
+        });
+      }
+      const value = Math.round((totalKg / 1000) * 10) / 10;
+      const crossing = findTierCrossing(steps, { BRONZE: 50, SILVER: 250, GOLD: 1000, PLATINUM: 5000 });
+      return { value, ...crossing };
     },
   },
   {
@@ -374,9 +427,14 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     unit: "reps",
     tiers: { BRONZE: 5000, SILVER: 25000, GOLD: 100000, PLATINUM: 300000 },
     evaluate: (ctx) => {
-      const total = ctx.workouts.reduce((acc, w) => acc + w.totalReps, 0);
-      const last = ctx.workouts[ctx.workouts.length - 1];
-      return { value: total, unlockedAt: last?.startTime, triggerWorkoutId: last?.id };
+      let total = 0;
+      const steps: Array<{ value: number; date: Date; workoutId: string }> = [];
+      for (const w of ctx.workouts) {
+        total += w.totalReps;
+        steps.push({ value: total, date: w.startTime, workoutId: w.id });
+      }
+      const crossing = findTierCrossing(steps, { BRONZE: 5000, SILVER: 25000, GOLD: 100000, PLATINUM: 300000 });
+      return { value: total, ...crossing };
     },
   },
   {
@@ -539,9 +597,11 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     unit: "weeks",
     tiers: { BRONZE: 4, SILVER: 12, GOLD: 26, PLATINUM: 52 },
     evaluate: (ctx) => {
-      const longest = computeLongestWeeklyStreak(ctx.workouts);
-      const last = ctx.workouts[ctx.workouts.length - 1];
-      return { value: longest, unlockedAt: last?.startTime, triggerWorkoutId: last?.id };
+      const { longest, unlockedAt, triggerWorkoutId } = computeLongestWeeklyStreak(
+        ctx.workouts,
+        ctx.timezoneOffsetMinutes
+      );
+      return { value: longest, unlockedAt, triggerWorkoutId };
     },
   },
   {
@@ -553,8 +613,13 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     unit: "workouts",
     tiers: { BRONZE: 10, SILVER: 50, GOLD: 150, PLATINUM: 365 },
     evaluate: (ctx) => {
-      const last = ctx.workouts[ctx.workouts.length - 1];
-      return { value: ctx.workouts.length, unlockedAt: last?.startTime, triggerWorkoutId: last?.id };
+      const steps = ctx.workouts.map((w, idx) => ({
+        value: idx + 1,
+        date: w.startTime,
+        workoutId: w.id,
+      }));
+      const crossing = findTierCrossing(steps, { BRONZE: 10, SILVER: 50, GOLD: 150, PLATINUM: 365 });
+      return { value: ctx.workouts.length, ...crossing };
     },
   },
   {
@@ -567,19 +632,24 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     tiers: { BRONZE: 2, SILVER: 8, GOLD: 20, PLATINUM: 40 },
     evaluate: (ctx) => {
       const weekDays = new Map<string, Set<number>>();
+      const completedWeeks = new Set<string>();
+      const steps: Array<{ value: number; date: Date; workoutId: string }> = [];
       for (const w of ctx.workouts) {
-        const day = w.startTime.getUTCDay();
+        const local = toOffsetDate(w.startTime, ctx.timezoneOffsetMinutes);
+        const day = local.getUTCDay();
         if (day === 0 || day === 6) {
-          const wk = getIsoWeekKey(w.startTime);
+          const wk = getIsoWeekKey(local);
           if (!weekDays.has(wk)) weekDays.set(wk, new Set());
           weekDays.get(wk)!.add(day);
+          const days = weekDays.get(wk)!;
+          if (days.has(6) && days.has(0) && !completedWeeks.has(wk)) {
+            completedWeeks.add(wk);
+            steps.push({ value: completedWeeks.size, date: w.startTime, workoutId: w.id });
+          }
         }
       }
-      let count = 0;
-      for (const days of weekDays.values()) {
-        if (days.has(6) && days.has(0)) count++;
-      }
-      return { value: count };
+      const crossing = findTierCrossing(steps, { BRONZE: 2, SILVER: 8, GOLD: 20, PLATINUM: 40 });
+      return { value: completedWeeks.size, ...crossing };
     },
   },
   {
@@ -640,8 +710,9 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
       let lastDate: Date | undefined;
       let lastId: string | undefined;
       for (const w of ctx.workouts) {
-        const m = w.startTime.getUTCMonth() + 1;
-        const d = w.startTime.getUTCDate();
+        const local = toOffsetDate(w.startTime, ctx.timezoneOffsetMinutes);
+        const m = local.getUTCMonth() + 1;
+        const d = local.getUTCDate();
         if ((m === 12 && d === 25) || (m === 1 && d === 1)) {
           count++;
           lastDate = w.startTime;
@@ -665,15 +736,21 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     tiers: { BRONZE: 4, SILVER: 8, GOLD: 12, PLATINUM: 15 },
     evaluate: (ctx) => {
       const muscles = new Set<string>();
+      const steps: Array<{ value: number; date: Date; workoutId: string }> = [];
       for (const w of ctx.workouts) {
+        const prevSize = muscles.size;
         for (const ex of w.exercises) {
           const tpl = ctx.templates.get(ex.exerciseTemplateId);
           if (tpl && tpl.primaryMuscleGroup && tpl.primaryMuscleGroup !== "other") {
             muscles.add(tpl.primaryMuscleGroup);
           }
         }
+        if (muscles.size > prevSize) {
+          steps.push({ value: muscles.size, date: w.startTime, workoutId: w.id });
+        }
       }
-      return { value: muscles.size };
+      const crossing = findTierCrossing(steps, { BRONZE: 4, SILVER: 8, GOLD: 12, PLATINUM: 15 });
+      return { value: muscles.size, ...crossing };
     },
   },
   {
@@ -686,15 +763,21 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     tiers: { BRONZE: 3, SILVER: 5, GOLD: 7, PLATINUM: 8 },
     evaluate: (ctx) => {
       const eq = new Set<string>();
+      const steps: Array<{ value: number; date: Date; workoutId: string }> = [];
       for (const w of ctx.workouts) {
+        const prevSize = eq.size;
         for (const ex of w.exercises) {
           const tpl = ctx.templates.get(ex.exerciseTemplateId);
           if (tpl && tpl.equipment) {
             eq.add(tpl.equipment);
           }
         }
+        if (eq.size > prevSize) {
+          steps.push({ value: eq.size, date: w.startTime, workoutId: w.id });
+        }
       }
-      return { value: eq.size };
+      const crossing = findTierCrossing(steps, { BRONZE: 3, SILVER: 5, GOLD: 7, PLATINUM: 8 });
+      return { value: eq.size, ...crossing };
     },
   },
   {
@@ -707,14 +790,18 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     tiers: { BRONZE: 10, SILVER: 50, GOLD: 150, PLATINUM: 400 },
     evaluate: (ctx) => {
       let count = 0;
+      const steps: Array<{ value: number; date: Date; workoutId: string }> = [];
       for (const w of ctx.workouts) {
+        const prev = count;
         for (const ex of w.exercises) {
           if (ex.supersetId !== null && ex.supersetId !== undefined) {
             count += ex.sets.filter((s) => s.type !== "warmup").length;
           }
         }
+        if (count > prev) steps.push({ value: count, date: w.startTime, workoutId: w.id });
       }
-      return { value: count };
+      const crossing = findTierCrossing(steps, { BRONZE: 10, SILVER: 50, GOLD: 150, PLATINUM: 400 });
+      return { value: count, ...crossing };
     },
   },
   {
@@ -727,14 +814,18 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     tiers: { BRONZE: 5, SILVER: 25, GOLD: 75, PLATINUM: 200 },
     evaluate: (ctx) => {
       let count = 0;
+      const steps: Array<{ value: number; date: Date; workoutId: string }> = [];
       for (const w of ctx.workouts) {
+        const prev = count;
         for (const ex of w.exercises) {
           for (const s of ex.sets) {
             if (s.type === "dropset") count++;
           }
         }
+        if (count > prev) steps.push({ value: count, date: w.startTime, workoutId: w.id });
       }
-      return { value: count };
+      const crossing = findTierCrossing(steps, { BRONZE: 5, SILVER: 25, GOLD: 75, PLATINUM: 200 });
+      return { value: count, ...crossing };
     },
   },
   {
@@ -747,13 +838,19 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     tiers: { BRONZE: 1, SILVER: 3, GOLD: 5, PLATINUM: 10 },
     evaluate: (ctx) => {
       const customIds = new Set<string>();
+      const steps: Array<{ value: number; date: Date; workoutId: string }> = [];
       for (const w of ctx.workouts) {
+        const prevSize = customIds.size;
         for (const ex of w.exercises) {
           const tpl = ctx.templates.get(ex.exerciseTemplateId);
           if (tpl?.isCustom) customIds.add(tpl.id);
         }
+        if (customIds.size > prevSize) {
+          steps.push({ value: customIds.size, date: w.startTime, workoutId: w.id });
+        }
       }
-      return { value: customIds.size };
+      const crossing = findTierCrossing(steps, { BRONZE: 1, SILVER: 3, GOLD: 5, PLATINUM: 10 });
+      return { value: customIds.size, ...crossing };
     },
   },
 
@@ -896,7 +993,8 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
       let lastDate: Date | undefined;
       let lastId: string | undefined;
       for (const w of ctx.workouts) {
-        const mins = w.startTime.getUTCHours() * 60 + w.startTime.getUTCMinutes();
+        const local = toOffsetDate(w.startTime, ctx.timezoneOffsetMinutes);
+        const mins = local.getUTCHours() * 60 + local.getUTCMinutes();
         if (mins < 6 * 60 + 15) {
           count++;
           lastDate = w.startTime;
@@ -918,10 +1016,16 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     tiers: { BRONZE: 3, SILVER: 10, GOLD: 25, PLATINUM: 50 },
     evaluate: (ctx) => {
       let count = 0;
+      const steps: Array<{ value: number; date: Date; workoutId: string }> = [];
       for (const w of ctx.workouts) {
-        if (w.startTime.getUTCHours() >= 22) count++;
+        const local = toOffsetDate(w.startTime, ctx.timezoneOffsetMinutes);
+        if (local.getUTCHours() >= 22) {
+          count++;
+          steps.push({ value: count, date: w.startTime, workoutId: w.id });
+        }
       }
-      return { value: count };
+      const crossing = findTierCrossing(steps, { BRONZE: 3, SILVER: 10, GOLD: 25, PLATINUM: 50 });
+      return { value: count, ...crossing };
     },
   },
   {
@@ -934,6 +1038,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     tiers: { BRONZE: 1, SILVER: 5, GOLD: 15, PLATINUM: 30 },
     evaluate: (ctx) => {
       let count = 0;
+      const steps: Array<{ value: number; date: Date; workoutId: string }> = [];
       for (const w of ctx.workouts) {
         const workingSets = w.exercises.reduce(
           (acc, ex) => acc + ex.sets.filter((s) => s.type !== "warmup").length,
@@ -941,9 +1046,11 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
         );
         if (w.durationMinutes > 0 && w.durationMinutes < 25 && workingSets >= 12) {
           count++;
+          steps.push({ value: count, date: w.startTime, workoutId: w.id });
         }
       }
-      return { value: count };
+      const crossing = findTierCrossing(steps, { BRONZE: 1, SILVER: 5, GOLD: 15, PLATINUM: 30 });
+      return { value: count, ...crossing };
     },
   },
   {
@@ -964,7 +1071,11 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
           return /squat|leg press|lunge|hamstring|quad|rdl/i.test(ex.title);
         })
       );
-      return { value: computeLongestWeeklyStreak(legWorkouts) };
+      const { longest, unlockedAt, triggerWorkoutId } = computeLongestWeeklyStreak(
+        legWorkouts,
+        ctx.timezoneOffsetMinutes
+      );
+      return { value: longest, unlockedAt, triggerWorkoutId };
     },
   },
   {
@@ -1003,10 +1114,15 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     tiers: { BRONZE: 1, SILVER: 5, GOLD: 15, PLATINUM: 30 },
     evaluate: (ctx) => {
       let count = 0;
+      const steps: Array<{ value: number; date: Date; workoutId: string }> = [];
       for (const w of ctx.workouts) {
-        if (w.description && w.description.trim().length >= 120) count++;
+        if (w.description && w.description.trim().length >= 120) {
+          count++;
+          steps.push({ value: count, date: w.startTime, workoutId: w.id });
+        }
       }
-      return { value: count };
+      const crossing = findTierCrossing(steps, { BRONZE: 1, SILVER: 5, GOLD: 15, PLATINUM: 30 });
+      return { value: count, ...crossing };
     },
   },
   {
@@ -1019,14 +1135,18 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     tiers: { BRONZE: 25, SILVER: 100, GOLD: 300, PLATINUM: 750 },
     evaluate: (ctx) => {
       let count = 0;
+      const steps: Array<{ value: number; date: Date; workoutId: string }> = [];
       for (const w of ctx.workouts) {
+        const prev = count;
         for (const ex of w.exercises) {
           for (const s of ex.sets) {
             if (s.type === "warmup") count++;
           }
         }
+        if (count > prev) steps.push({ value: count, date: w.startTime, workoutId: w.id });
       }
-      return { value: count };
+      const crossing = findTierCrossing(steps, { BRONZE: 25, SILVER: 100, GOLD: 300, PLATINUM: 750 });
+      return { value: count, ...crossing };
     },
   },
   {
@@ -1041,10 +1161,15 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     tiers: { BRONZE: 1, SILVER: 5, GOLD: 15, PLATINUM: 30 },
     evaluate: (ctx) => {
       let count = 0;
+      const steps: Array<{ value: number; date: Date; workoutId: string }> = [];
       for (const w of ctx.workouts) {
-        if (w.mediaCount > 0) count++;
+        if (w.mediaCount > 0) {
+          count++;
+          steps.push({ value: count, date: w.startTime, workoutId: w.id });
+        }
       }
-      return { value: count };
+      const crossing = findTierCrossing(steps, { BRONZE: 1, SILVER: 5, GOLD: 15, PLATINUM: 30 });
+      return { value: count, ...crossing };
     },
   },
   {

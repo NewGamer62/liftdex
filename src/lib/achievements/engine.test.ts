@@ -425,4 +425,42 @@ describe("LiftDex Achievement Engine", () => {
       expect(def.tiers.GOLD).toBeLessThan(def.tiers.PLATINUM);
     }
   });
+
+  it("blocks non-barbell custom exercises from relative_strength, respects timezoneOffsetMinutes, and tracks exact tier crossing", () => {
+    const ctx: EvaluationContext = {
+      templates: new Map(),
+      bodyWeights: [{ date: "2026-10-01", weightKg: 80 }],
+      timezoneOffsetMinutes: -300, // UTC-5
+      workouts: [
+        makeWorkout({
+          id: "w_cross",
+          startTime: new Date("2026-10-01T22:30:00Z"), // 17:30 local (NOT night owl)
+          totalVolumeKg: 60_000, // crosses 50t BRONZE here
+          mediaCount: 1,
+          exercises: [
+            {
+              title: "Leg Press (Custom)",
+              exerciseTemplateId: "custom_missing_tpl",
+              supersetId: null,
+              sets: [{ type: "normal", weightKg: 320, reps: 5, distanceMeters: null, durationSeconds: null, rpe: null }],
+            },
+          ],
+        }),
+        makeWorkout({
+          id: "w_later",
+          startTime: new Date("2026-10-08T22:30:00Z"),
+          totalVolumeKg: 10_000,
+        }),
+      ],
+    };
+
+    const result = evaluateAllAchievements(ctx);
+    const byId = new Map(result.achievements.map((a) => [a.id, a]));
+
+    expect(byId.get("relative_strength")?.currentValue).toBe(0);
+    expect(byId.get("night_owl")?.currentValue).toBe(0);
+    expect(byId.get("world_lifter")?.triggerWorkoutId).toBe("w_cross");
+    expect(byId.get("gym_paparazzi")?.triggerWorkoutId).toBe("w_cross");
+    expect(byId.get("gym_paparazzi")?.unlockedAt).toBe("2026-10-01T22:30:00.000Z");
+  });
 });

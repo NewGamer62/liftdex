@@ -86,35 +86,46 @@ export function normalizeHevyWorkout(w: HevyWorkout): NormalizedWorkout {
 
 async function upsertWorkoutRecord(userId: string, w: HevyWorkout) {
   const norm = normalizeHevyWorkout(w);
-  await prisma.workoutRecord.upsert({
-    where: { id: norm.id },
-    update: {
-      title: norm.title,
-      description: norm.description,
-      startTime: norm.startTime,
-      endTime: norm.endTime,
-      durationMinutes: norm.durationMinutes,
-      totalVolumeKg: norm.totalVolumeKg,
-      totalSets: norm.totalSets,
-      totalReps: norm.totalReps,
-      mediaCount: norm.mediaCount,
-      exercisesJson: norm.exercises as unknown as Prisma.InputJsonValue,
-    },
-    create: {
-      id: norm.id,
-      userId,
-      title: norm.title,
-      description: norm.description,
-      startTime: norm.startTime,
-      endTime: norm.endTime,
-      durationMinutes: norm.durationMinutes,
-      totalVolumeKg: norm.totalVolumeKg,
-      totalSets: norm.totalSets,
-      totalReps: norm.totalReps,
-      mediaCount: norm.mediaCount,
-      exercisesJson: norm.exercises as unknown as Prisma.InputJsonValue,
-    },
+  const payload = {
+    title: norm.title,
+    description: norm.description,
+    startTime: norm.startTime,
+    endTime: norm.endTime,
+    durationMinutes: norm.durationMinutes,
+    totalVolumeKg: norm.totalVolumeKg,
+    totalSets: norm.totalSets,
+    totalReps: norm.totalReps,
+    mediaCount: norm.mediaCount,
+    exercisesJson: norm.exercises as unknown as Prisma.InputJsonValue,
+  };
+
+  // Scope update strictly by (id, userId) so a workout record belonging to another user can never be overwritten
+  const updated = await prisma.workoutRecord.updateMany({
+    where: { id: norm.id, userId },
+    data: payload,
   });
+
+  if (updated.count === 0) {
+    try {
+      await prisma.workoutRecord.create({
+        data: {
+          id: norm.id,
+          userId,
+          ...payload,
+        },
+      });
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+        // Record ID exists under another user or was concurrently created; retry scoped update only
+        await prisma.workoutRecord.updateMany({
+          where: { id: norm.id, userId },
+          data: payload,
+        });
+      } else {
+        throw err;
+      }
+    }
+  }
 }
 
 async function syncExerciseTemplatesIfNeeded(accessToken: string) {
@@ -409,5 +420,15 @@ export async function syncSingleWorkoutFromWebhook(hevyUserId: string, workoutId
   await upsertWorkoutRecord(user.id, workout);
   // Do NOT update lastSyncedAt or initialSyncCompletedAt so a webhook arriving
   // before the first manual sync cannot skip the full historical import.
+  return recomputeUserAchievements(user.id);
+}
+
+export async function deleteSingleWorkoutFromWebhook(hevyUserId: string, workoutId: string) {
+  const user = await prisma.user.findUnique({ where: { hevyUserId } });
+  if (!user) return null;
+
+  await prisma.workoutRecord.deleteMany({
+    where: { id: workoutId, userId: user.id },
+  });
   return recomputeUserAchievements(user.id);
 }

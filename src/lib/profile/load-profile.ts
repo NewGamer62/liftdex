@@ -121,20 +121,6 @@ export async function loadPublicProfileByUsername(
   const normalized = rawUsername.trim().toLowerCase();
   if (!normalized) return null;
 
-  if (normalized === "demo" || normalized === "alex_iron") {
-    const demo = getDemoEvaluation();
-    return {
-      username: demo.username,
-      displayName: demo.displayName,
-      workoutCount: demo.workoutCount,
-      isPublic: true,
-      lastSyncedAt: null,
-      initialSyncCompletedAt: null,
-      isDemo: true,
-      evaluation: demo.evaluation,
-    };
-  }
-
   const user = await prisma.user.findFirst({
     where: {
       username: { equals: rawUsername.trim(), mode: "insensitive" },
@@ -146,7 +132,22 @@ export async function loadPublicProfileByUsername(
     },
   });
 
-  if (!user) return null;
+  if (!user) {
+    if (normalized === "demo" || normalized === "alex_iron") {
+      const demo = getDemoEvaluation();
+      return {
+        username: demo.username,
+        displayName: demo.displayName,
+        workoutCount: demo.workoutCount,
+        isPublic: true,
+        lastSyncedAt: null,
+        initialSyncCompletedAt: null,
+        isDemo: true,
+        evaluation: demo.evaluation,
+      };
+    }
+    return null;
+  }
 
   const evaluation = await buildEvaluationForUser(user);
   return {
@@ -174,20 +175,6 @@ export async function loadProfileForCard(
   const normalized = rawUsername.trim().toLowerCase();
   if (!normalized) return null;
 
-  if (normalized === "demo" || normalized === "alex_iron") {
-    const demo = getDemoEvaluation();
-    return {
-      username: demo.username,
-      displayName: demo.displayName,
-      workoutCount: demo.workoutCount,
-      isPublic: true,
-      lastSyncedAt: null,
-      initialSyncCompletedAt: null,
-      isDemo: true,
-      evaluation: demo.evaluation,
-    };
-  }
-
   const user = await prisma.user.findFirst({
     where: {
       username: { equals: rawUsername.trim(), mode: "insensitive" },
@@ -206,7 +193,22 @@ export async function loadProfileForCard(
     },
   });
 
-  if (!user) return null;
+  if (!user) {
+    if (normalized === "demo" || normalized === "alex_iron") {
+      const demo = getDemoEvaluation();
+      return {
+        username: demo.username,
+        displayName: demo.displayName,
+        workoutCount: demo.workoutCount,
+        isPublic: true,
+        lastSyncedAt: null,
+        initialSyncCompletedAt: null,
+        isDemo: true,
+        evaluation: demo.evaluation,
+      };
+    }
+    return null;
+  }
   if (!user.isPublic && (sessionUserId === null || user.id !== sessionUserId)) {
     return null;
   }
