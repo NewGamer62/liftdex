@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, Copy, Download, X } from "lucide-react";
 import type { CardFormat } from "@/lib/profile/card-format";
@@ -21,6 +21,9 @@ export function TrophyCardExportButton({
   const [imgLoaded, setImgLoaded] = useState(false);
   const [imgError, setImgError] = useState(false);
   const [copied, setCopied] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
+  const wasOpenRef = useRef(false);
 
   const formatOptions: Array<{
     id: CardFormat;
@@ -54,6 +57,16 @@ export function TrophyCardExportButton({
   const selectedMeta = formatOptions.find((f) => f.id === format) ?? formatOptions[0];
 
   useEffect(() => {
+    if (open) {
+      wasOpenRef.current = true;
+      closeBtnRef.current?.focus();
+    } else if (wasOpenRef.current) {
+      wasOpenRef.current = false;
+      triggerRef.current?.focus();
+    }
+  }, [open]);
+
+  useEffect(() => {
     if (!open) return;
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") setOpen(false);
@@ -83,6 +96,7 @@ export function TrophyCardExportButton({
   return (
     <>
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => {
           setImgLoaded(false);
@@ -124,6 +138,7 @@ export function TrophyCardExportButton({
                   </p>
                 </div>
                 <button
+                  ref={closeBtnRef}
                   type="button"
                   onClick={() => setOpen(false)}
                   aria-label={t.share.closeExportModal}
