@@ -117,4 +117,14 @@ describe("loadProfileForCard", () => {
     const fallbackDemo = await loadProfileForCard("demo", null);
     expect(fallbackDemo?.isDemo).toBe(true);
   });
+
+  it("falls back to demo profile for alex_iron/demo when DB is unreachable, but rethrows for other usernames", async () => {
+    mocks.userFindFirst.mockRejectedValueOnce(new Error("Can't reach database server"));
+    const demo = await loadProfileForCard("alex_iron", null);
+    expect(demo?.isDemo).toBe(true);
+    expect(demo?.username).toBe("alex_iron");
+
+    mocks.userFindFirst.mockRejectedValueOnce(new Error("Can't reach database server"));
+    await expect(loadProfileForCard("real_user", null)).rejects.toThrow("Can't reach database server");
+  });
 });

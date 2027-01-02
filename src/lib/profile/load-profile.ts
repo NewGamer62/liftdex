@@ -115,38 +115,49 @@ export async function loadProfileByUserId(userId: string): Promise<LoadedAthlete
   };
 }
 
+function isDemoUsername(normalized: string): boolean {
+  return normalized === "demo" || normalized === "alex_iron";
+}
+
+function buildDemoProfile(): LoadedAthleteProfile {
+  const demo = getDemoEvaluation();
+  return {
+    username: demo.username,
+    displayName: demo.displayName,
+    workoutCount: demo.workoutCount,
+    isPublic: true,
+    lastSyncedAt: null,
+    initialSyncCompletedAt: null,
+    isDemo: true,
+    evaluation: demo.evaluation,
+  };
+}
+
 export async function loadPublicProfileByUsername(
   rawUsername: string
 ): Promise<LoadedAthleteProfile | null> {
   const normalized = rawUsername.trim().toLowerCase();
   if (!normalized) return null;
 
-  const user = await prisma.user.findFirst({
-    where: {
-      username: { equals: rawUsername.trim(), mode: "insensitive" },
-      isPublic: true,
-    },
-    include: {
-      workouts: { orderBy: { startTime: "asc" } },
-      bodyWeights: { orderBy: { date: "desc" } },
-    },
-  });
+  let user = null;
+  try {
+    user = await prisma.user.findFirst({
+      where: {
+        username: { equals: rawUsername.trim(), mode: "insensitive" },
+        isPublic: true,
+      },
+      include: {
+        workouts: { orderBy: { startTime: "asc" } },
+        bodyWeights: { orderBy: { date: "desc" } },
+      },
+    });
+  } catch (err) {
+    if (isDemoUsername(normalized)) return buildDemoProfile();
+    throw err;
+  }
 
   if (!user) {
-    if (normalized === "demo" || normalized === "alex_iron") {
-      const demo = getDemoEvaluation();
-      return {
-        username: demo.username,
-        displayName: demo.displayName,
-        workoutCount: demo.workoutCount,
-        isPublic: true,
-        lastSyncedAt: null,
-        initialSyncCompletedAt: null,
-        isDemo: true,
-        evaluation: demo.evaluation,
-      };
-    }
-    return null;
+    return isDemoUsername(normalized) ? buildDemoProfile() : null;
   }
 
   const evaluation = await buildEvaluationForUser(user);
@@ -175,39 +186,32 @@ export async function loadProfileForCard(
   const normalized = rawUsername.trim().toLowerCase();
   if (!normalized) return null;
 
-  const user = await prisma.user.findFirst({
-    where: {
-      username: { equals: rawUsername.trim(), mode: "insensitive" },
-    },
-    select: {
-      id: true,
-      username: true,
-      name: true,
-      isPublic: true,
-      xp: true,
-      level: true,
-      rpgClass: true,
-      totalWorkoutsSynced: true,
-      lastSyncedAt: true,
-      initialSyncCompletedAt: true,
-    },
-  });
+  let user = null;
+  try {
+    user = await prisma.user.findFirst({
+      where: {
+        username: { equals: rawUsername.trim(), mode: "insensitive" },
+      },
+      select: {
+        id: true,
+        username: true,
+        name: true,
+        isPublic: true,
+        xp: true,
+        level: true,
+        rpgClass: true,
+        totalWorkoutsSynced: true,
+        lastSyncedAt: true,
+        initialSyncCompletedAt: true,
+      },
+    });
+  } catch (err) {
+    if (isDemoUsername(normalized)) return buildDemoProfile();
+    throw err;
+  }
 
   if (!user) {
-    if (normalized === "demo" || normalized === "alex_iron") {
-      const demo = getDemoEvaluation();
-      return {
-        username: demo.username,
-        displayName: demo.displayName,
-        workoutCount: demo.workoutCount,
-        isPublic: true,
-        lastSyncedAt: null,
-        initialSyncCompletedAt: null,
-        isDemo: true,
-        evaluation: demo.evaluation,
-      };
-    }
-    return null;
+    return isDemoUsername(normalized) ? buildDemoProfile() : null;
   }
   if (!user.isPublic && (sessionUserId === null || user.id !== sessionUserId)) {
     return null;
