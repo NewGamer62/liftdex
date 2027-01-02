@@ -54,6 +54,8 @@ export interface EvaluationContext {
   workouts: NormalizedWorkout[];
   templates: Map<string, NormalizedTemplate>;
   bodyWeights: BodyWeightSample[];
+  /** Optional UTC offset in minutes (e.g. -300 for UTC-5, 120 for UTC+2). Defaults to 0 (UTC). */
+  timezoneOffsetMinutes?: number;
 }
 
 export interface TierThresholds {

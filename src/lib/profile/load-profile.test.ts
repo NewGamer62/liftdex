@@ -91,4 +91,30 @@ describe("loadProfileForCard", () => {
     expect(bench?.tier).toBe("SILVER");
     expect(bench?.rarityPercent).toBe(20);
   });
+
+  it("does not shadow a real user named 'demo' and falls back to demo only when no DB user exists", async () => {
+    mocks.userFindFirst.mockResolvedValueOnce({
+      id: "real_demo_id",
+      username: "demo",
+      name: "Real Demo User",
+      isPublic: true,
+      xp: 100,
+      level: 1,
+      rpgClass: "Iron Vanguard",
+      totalWorkoutsSynced: 3,
+      lastSyncedAt: new Date(),
+      initialSyncCompletedAt: new Date(),
+    });
+    mocks.userAchievementFindMany.mockResolvedValueOnce([]);
+    mocks.achievementStatFindMany.mockResolvedValueOnce([]);
+    mocks.userCount.mockResolvedValueOnce(1);
+
+    const realUser = await loadProfileForCard("demo", null);
+    expect(realUser?.isDemo).toBe(false);
+    expect(realUser?.displayName).toBe("Real Demo User");
+
+    mocks.userFindFirst.mockResolvedValueOnce(null);
+    const fallbackDemo = await loadProfileForCard("demo", null);
+    expect(fallbackDemo?.isDemo).toBe(true);
+  });
 });

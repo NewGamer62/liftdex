@@ -5,7 +5,8 @@ const mocks = vi.hoisted(() => ({
   userFindUnique: vi.fn(),
   userFindUniqueOrThrow: vi.fn(),
   workoutFindMany: vi.fn(),
-  workoutUpsert: vi.fn(),
+  workoutUpdateMany: vi.fn(),
+  workoutCreate: vi.fn(),
   templateCount: vi.fn(),
   templateFindMany: vi.fn(),
   bodyWeightFindMany: vi.fn(),
@@ -28,7 +29,8 @@ vi.mock("@/lib/prisma", () => ({
     },
     workoutRecord: {
       findMany: mocks.workoutFindMany,
-      upsert: mocks.workoutUpsert,
+      updateMany: mocks.workoutUpdateMany,
+      create: mocks.workoutCreate,
     },
     exerciseTemplate: {
       count: mocks.templateCount,
@@ -107,7 +109,8 @@ describe("Hevy sync concurrency lock, cooldown, and webhook initial-sync safety"
       media: [],
       exercises: [],
     });
-    mocks.workoutUpsert.mockResolvedValueOnce({});
+    mocks.workoutUpdateMany.mockResolvedValueOnce({ count: 0 });
+    mocks.workoutCreate.mockResolvedValueOnce({});
     mocks.workoutFindMany.mockResolvedValueOnce([]);
     mocks.templateFindMany.mockResolvedValueOnce([]);
     mocks.bodyWeightFindMany.mockResolvedValueOnce([]);

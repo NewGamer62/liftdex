@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSessionUserId } from "@/lib/auth/session";
+import { clearSessionCookie, getSessionUserId } from "@/lib/auth/session";
 import { SyncConflictError, syncUserFromHevy } from "@/lib/hevy/sync";
 import { HevyApiError } from "@/lib/hevy/client";
 
@@ -14,6 +14,9 @@ export async function POST() {
     return NextResponse.json({ ok: true, result });
   } catch (err) {
     if (err instanceof SyncConflictError) {
+      if (err.status === 401) {
+        await clearSessionCookie();
+      }
       const headers = new Headers();
       if (err.retryAfterSeconds) {
         headers.set("Retry-After", String(err.retryAfterSeconds));
