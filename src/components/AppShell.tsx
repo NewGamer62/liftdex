@@ -117,7 +117,7 @@ export function AppShell({
           type="button"
           onClick={() => setMobileOpen(false)}
           aria-label={t.nav.closeMenu}
-          className="focus-ring lg:hidden inline-flex items-center justify-center w-8 h-8 rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-raised)] transition-colors duration-150 cursor-pointer"
+          className="focus-ring lg:hidden inline-flex items-center justify-center w-11 h-11 rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-raised)] transition-colors duration-150 cursor-pointer"
         >
           <X className="w-4 h-4" strokeWidth={1.5} />
         </button>
@@ -137,7 +137,7 @@ export function AppShell({
                     type="button"
                     onClick={() => handleNavClick(item.id)}
                     aria-current={isActive ? "page" : undefined}
-                    className={`focus-ring w-full h-9 px-2.5 rounded-lg flex items-center gap-2.5 text-sm transition-colors duration-150 cursor-pointer border ${
+                    className={`focus-ring w-full min-h-11 lg:min-h-0 lg:h-9 px-2.5 rounded-lg flex items-center gap-2.5 text-sm transition-colors duration-150 cursor-pointer border ${
                       isActive
                         ? "bg-[var(--bg-raised)] border-[var(--border-control)] text-[var(--text-primary)] font-medium"
                         : "border-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-raised)]/60 hover:text-[var(--text-primary)]"
@@ -174,7 +174,7 @@ export function AppShell({
                   <button
                     type="button"
                     onClick={() => handleBranchClick(branch)}
-                    className={`focus-ring w-full h-9 px-2.5 rounded-lg flex items-center gap-2.5 text-sm transition-colors duration-150 cursor-pointer border ${
+                    className={`focus-ring w-full min-h-11 lg:min-h-0 lg:h-9 px-2.5 rounded-lg flex items-center gap-2.5 text-sm transition-colors duration-150 cursor-pointer border ${
                       isBranchActive
                         ? "bg-[var(--bg-raised)] border-[var(--border-control)] text-[var(--text-primary)] font-medium"
                         : "border-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-raised)]/60 hover:text-[var(--text-primary)]"
@@ -290,7 +290,7 @@ export function AppShell({
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label={t.nav.openMenu}
-              className="focus-ring lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-lg bg-[var(--bg-card)] border border-[var(--border-control)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors duration-150 cursor-pointer shrink-0"
+              className="focus-ring lg:hidden inline-flex items-center justify-center w-11 h-11 rounded-lg bg-[var(--bg-card)] border border-[var(--border-control)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors duration-150 cursor-pointer shrink-0"
             >
               <Menu className="w-4 h-4" strokeWidth={1.5} />
             </button>
@@ -313,16 +313,16 @@ export function AppShell({
         {/* Compliance & Documentation Footer */}
         <footer className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-4 border-t border-[var(--border-hairline)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
           <p>{t.footer.disclaimer}</p>
-          <nav aria-label="Footer links" className="flex items-center gap-4 shrink-0">
+          <nav aria-label="Footer links" className="flex flex-wrap items-center gap-x-4 gap-y-1 shrink-0">
             <Link
               href="/methodology"
-              className="hover:text-[var(--text-primary)] transition-colors duration-150"
+              className="inline-flex items-center min-h-11 sm:min-h-0 hover:text-[var(--text-primary)] transition-colors duration-150"
             >
               {t.footer.methodology}
             </Link>
             <Link
               href="/privacy"
-              className="hover:text-[var(--text-primary)] transition-colors duration-150"
+              className="inline-flex items-center min-h-11 sm:min-h-0 hover:text-[var(--text-primary)] transition-colors duration-150"
             >
               {t.footer.privacy}
             </Link>
@@ -330,7 +330,7 @@ export function AppShell({
               href="https://github.com/NewGamer62/liftdex"
               target="_blank"
               rel="noopener noreferrer"
-              className="hover:text-[var(--text-primary)] transition-colors duration-150"
+              className="inline-flex items-center justify-center min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 hover:text-[var(--text-primary)] transition-colors duration-150"
             >
               {t.footer.github}
             </a>
