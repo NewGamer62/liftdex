@@ -2,20 +2,25 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { ArrowUpRight, ChevronRight, Search, X } from "lucide-react";
-import { BRANCH_META } from "@/lib/achievements/catalog";
 import type {
   BranchId,
   EvaluatedAchievement,
   EvaluationResult,
   Tier,
 } from "@/lib/achievements/types";
-import { AppShell, type WorkspaceView } from "./AppShell";
 import {
-  MasteryTreeCanvas,
-  formatMetric,
-  formatMetricWithUnit,
-} from "./MasteryTreeCanvas";
+  formatLocalizedMetricWithUnit,
+  formatLocalizedNumber,
+  formatLocalizedShortDate,
+  getAchievementCopy,
+  getBranchTranslation,
+  getRpgClassLabel,
+  useI18n,
+} from "@/lib/i18n";
+import { AppShell, type WorkspaceView } from "./AppShell";
+import { MasteryTreeCanvas } from "./MasteryTreeCanvas";
 import { MedalEmblem } from "./MedalEmblem";
+import { SettingsView, type AccountSettingsControl } from "./SettingsView";
 import { TrophyRevealModal } from "./TrophyRevealModal";
 
 interface LiftDexExplorerProps {
@@ -26,6 +31,7 @@ interface LiftDexExplorerProps {
   isDemo?: boolean;
   homeHref?: string;
   headerActions?: ReactNode;
+  accountSettings?: AccountSettingsControl;
 }
 
 const BRANCH_ORDER: BranchId[] = ["strength", "volume", "consistency", "mastery", "chaos"];
@@ -36,14 +42,6 @@ const TIER_RANK: Record<Tier, number> = {
   SILVER: 2,
   BRONZE: 1,
   NONE: 0,
-};
-
-const TIER_LABELS: Record<Tier, string> = {
-  NONE: "Locked",
-  BRONZE: "Bronze",
-  SILVER: "Silver",
-  GOLD: "Gold",
-  PLATINUM: "Platinum",
 };
 
 const TIER_DOT_COLORS: Record<Tier, string> = {
@@ -62,13 +60,6 @@ function progressRatio(ach: EvaluatedAchievement): number {
   return Math.min(0.999, Math.max(0, ach.currentValue / Math.max(1, ach.nextTarget)));
 }
 
-function formatShortDate(iso: string | null): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(d);
-}
-
 export function LiftDexExplorer({
   username,
   displayName,
@@ -77,7 +68,9 @@ export function LiftDexExplorer({
   isDemo = false,
   homeHref = "/",
   headerActions,
+  accountSettings,
 }: LiftDexExplorerProps) {
+  const { locale, t } = useI18n();
   const [activeView, setActiveView] = useState<WorkspaceView>("overview");
   const [activeBranch, setActiveBranch] = useState<BranchId>("strength");
   const [selectedId, setSelectedId] = useState<string>(
@@ -148,9 +141,11 @@ export function LiftDexExplorer({
 
       if (q) {
         const isHidden = a.secret && a.tier === "NONE";
+        const copy = getAchievementCopy(a, locale);
+        const branchLabel = getBranchTranslation(a.branch, locale).label;
         const haystack = isHidden
-          ? `secret trophy ${a.secretHint ?? ""} ${BRANCH_META[a.branch].label}`.toLowerCase()
-          : `${a.title} ${a.description} ${BRANCH_META[a.branch].label}`.toLowerCase();
+          ? `${t.trees.secretTrophy} ${copy.secretHint ?? ""} ${branchLabel}`.toLowerCase()
+          : `${copy.title} ${copy.description} ${branchLabel}`.toLowerCase();
         if (!haystack.includes(q)) return false;
       }
       return true;
@@ -169,7 +164,7 @@ export function LiftDexExplorer({
       }
       return progressRatio(b) - progressRatio(a);
     });
-  }, [evaluation.achievements, filterMode, sortMode, searchQuery]);
+  }, [evaluation.achievements, filterMode, sortMode, searchQuery, locale, t.trees.secretTrophy]);
 
   const completionPct = Math.round(
     (evaluation.unlockedCount / Math.max(1, evaluation.totalCount)) * 100
@@ -181,10 +176,10 @@ export function LiftDexExplorer({
     count: number;
     branch: BranchId;
   }> = [
-    { tier: "PLATINUM", label: "Platinum", count: evaluation.tierCounts.PLATINUM, branch: "strength" },
-    { tier: "GOLD", label: "Gold", count: evaluation.tierCounts.GOLD, branch: "volume" },
-    { tier: "SILVER", label: "Silver", count: evaluation.tierCounts.SILVER, branch: "consistency" },
-    { tier: "BRONZE", label: "Bronze", count: evaluation.tierCounts.BRONZE, branch: "mastery" },
+    { tier: "PLATINUM", label: t.tiers.PLATINUM, count: evaluation.tierCounts.PLATINUM, branch: "strength" },
+    { tier: "GOLD", label: t.tiers.GOLD, count: evaluation.tierCounts.GOLD, branch: "volume" },
+    { tier: "SILVER", label: t.tiers.SILVER, count: evaluation.tierCounts.SILVER, branch: "consistency" },
+    { tier: "BRONZE", label: t.tiers.BRONZE, count: evaluation.tierCounts.BRONZE, branch: "mastery" },
   ];
 
   return (
@@ -209,7 +204,9 @@ export function LiftDexExplorer({
             {isDemo && !demoNoticeDismissed && (
               <div className="rounded-xl px-4 py-2.5 bg-[var(--bg-card)] border border-[var(--border-control)] flex flex-wrap items-center justify-between gap-3 text-sm">
                 <p className="text-[var(--text-secondary)] leading-snug">
-                  Viewing demo profile <span className="font-mono text-[var(--text-primary)]">@{username}</span>. Connect your Hevy account with read-only OAuth to evaluate your own logbook.
+                  {t.overview.demoNoticeBefore}
+                  <span className="font-mono text-[var(--text-primary)]">@{username}</span>
+                  {t.overview.demoNoticeAfter}
                 </p>
                 <div className="flex items-center gap-2 shrink-0">
                   <button
@@ -217,12 +214,12 @@ export function LiftDexExplorer({
                     onClick={() => setDemoRevealOpen(true)}
                     className="focus-ring inline-flex items-center h-7 px-2.5 rounded-md bg-[var(--bg-raised)] hover:bg-[var(--bg-canvas)] border border-[var(--border-control)] text-xs font-medium text-[var(--text-primary)] transition-colors duration-150 cursor-pointer whitespace-nowrap"
                   >
-                    Preview Trophy Reveal
+                    {t.overview.previewTrophyReveal}
                   </button>
                   <button
                     type="button"
                     onClick={() => setDemoNoticeDismissed(true)}
-                    aria-label="Dismiss demo notice"
+                    aria-label={t.overview.dismissDemoNotice}
                     className="focus-ring inline-flex items-center justify-center w-7 h-7 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-raised)] transition-colors duration-150 shrink-0 cursor-pointer"
                   >
                     <X className="w-4 h-4" strokeWidth={1.5} />
@@ -232,20 +229,23 @@ export function LiftDexExplorer({
             )}
 
             {/* 4 Compact Tabular Stat Cards */}
-            <section aria-label="Athlete summary" className="grid grid-cols-2 xl:grid-cols-4 gap-4">
+            <section
+              aria-label={t.overview.athleteSummaryAria}
+              className="grid grid-cols-2 xl:grid-cols-4 gap-4"
+            >
               <div className="hevy-card rounded-xl p-5 flex flex-col justify-between gap-2">
-                <span className="text-xs text-[var(--text-muted)]">Athlete level</span>
+                <span className="text-xs text-[var(--text-muted)]">{t.overview.athleteLevel}</span>
                 <p className="text-[28px] font-medium font-mono tabular-nums leading-none text-[var(--text-primary)]">
-                  Lv. {evaluation.level}
+                  {t.nav.lvShort(evaluation.level)}
                 </p>
                 <p className="text-xs font-mono tabular-nums text-[var(--text-secondary)]">
-                  {evaluation.currentLevelXp.toLocaleString("en-US")} /{" "}
-                  {evaluation.nextLevelXp.toLocaleString("en-US")} XP
+                  {formatLocalizedNumber(evaluation.currentLevelXp, locale)} /{" "}
+                  {formatLocalizedNumber(evaluation.nextLevelXp, locale)} XP
                 </p>
               </div>
 
               <div className="hevy-card rounded-xl p-5 flex flex-col justify-between gap-2">
-                <span className="text-xs text-[var(--text-muted)]">Trophies earned</span>
+                <span className="text-xs text-[var(--text-muted)]">{t.overview.trophiesEarned}</span>
                 <p className="text-[28px] font-medium font-mono tabular-nums leading-none text-[var(--text-primary)]">
                   {evaluation.unlockedCount}
                   <span className="text-base text-[var(--text-muted)]">
@@ -253,27 +253,28 @@ export function LiftDexExplorer({
                   </span>
                 </p>
                 <p className="text-xs font-mono tabular-nums text-[var(--text-secondary)]">
-                  {completionPct}% of dex
+                  {t.overview.ofDex(completionPct)}
                 </p>
               </div>
 
               <div className="hevy-card rounded-xl p-5 flex flex-col justify-between gap-2">
-                <span className="text-xs text-[var(--text-muted)]">Workouts synced</span>
+                <span className="text-xs text-[var(--text-muted)]">{t.overview.workoutsSynced}</span>
                 <p className="text-[28px] font-medium font-mono tabular-nums leading-none text-[var(--text-primary)]">
-                  {workoutCount.toLocaleString("en-US")}
+                  {formatLocalizedNumber(workoutCount, locale)}
                 </p>
                 <p className="text-xs font-mono tabular-nums text-[var(--text-secondary)]">
-                  {evaluation.tierCounts.PLATINUM} Platinum · {evaluation.tierCounts.GOLD} Gold
+                  {evaluation.tierCounts.PLATINUM} {t.tiers.PLATINUM} ·{" "}
+                  {evaluation.tierCounts.GOLD} {t.tiers.GOLD}
                 </p>
               </div>
 
               <div className="hevy-card rounded-xl p-5 flex flex-col justify-between gap-2">
-                <span className="text-xs text-[var(--text-muted)]">Dominant class</span>
+                <span className="text-xs text-[var(--text-muted)]">{t.overview.dominantClass}</span>
                 <p className="text-xl sm:text-2xl font-medium leading-tight text-[var(--text-primary)] truncate">
-                  {evaluation.rpgClass}
+                  {getRpgClassLabel(evaluation.rpgClass, locale)}
                 </p>
                 <p className="text-xs font-mono tabular-nums text-[var(--text-secondary)]">
-                  {evaluation.xp.toLocaleString("en-US")} total XP
+                  {t.overview.totalXp(formatLocalizedNumber(evaluation.xp, locale))}
                 </p>
               </div>
             </section>
@@ -285,9 +286,11 @@ export function LiftDexExplorer({
                 <section className="hevy-card rounded-xl overflow-hidden">
                   <div className="px-5 py-4 border-b border-[var(--border-hairline)] flex items-center justify-between gap-3">
                     <div>
-                      <h2 className="text-base font-medium text-[var(--text-primary)]">Next up</h2>
+                      <h2 className="text-base font-medium text-[var(--text-primary)]">
+                        {t.overview.nextUp}
+                      </h2>
                       <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                        Milestones closest to their next tier threshold
+                        {t.overview.nextUpSubtitle}
                       </p>
                     </div>
                     <button
@@ -295,7 +298,7 @@ export function LiftDexExplorer({
                       onClick={() => setActiveView("dex")}
                       className="focus-ring inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-text)] hover:underline cursor-pointer rounded"
                     >
-                      Full dex
+                      {t.overview.fullDex}
                       <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.5} />
                     </button>
                   </div>
@@ -303,6 +306,7 @@ export function LiftDexExplorer({
                   <ul className="divide-y divide-[var(--border-hairline)]">
                     {nextUpList.map(({ ach, ratio }) => {
                       const pct = Math.round(ratio * 100);
+                      const copy = getAchievementCopy(ach, locale);
                       return (
                         <li key={ach.id}>
                           <button
@@ -319,11 +323,11 @@ export function LiftDexExplorer({
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center justify-between gap-2">
                                 <span className="text-sm font-medium text-[var(--text-primary)] truncate">
-                                  {ach.title}
+                                  {copy.title}
                                 </span>
                                 <span className="text-xs font-mono tabular-nums text-[var(--text-secondary)] shrink-0">
-                                  {formatMetric(ach.currentValue)} /{" "}
-                                  {formatMetricWithUnit(ach.nextTarget, ach.unit)}
+                                  {formatLocalizedNumber(ach.currentValue, locale)} /{" "}
+                                  {formatLocalizedMetricWithUnit(ach.nextTarget, ach.unit, locale)}
                                 </span>
                               </div>
                               <div className="mt-2 flex items-center gap-3">
@@ -352,47 +356,50 @@ export function LiftDexExplorer({
                 <section className="hevy-card rounded-xl overflow-hidden">
                   <div className="px-5 py-4 border-b border-[var(--border-hairline)]">
                     <h2 className="text-base font-medium text-[var(--text-primary)]">
-                      Recent milestones
+                      {t.overview.recentMilestones}
                     </h2>
                   </div>
 
                   {recentUnlocks.length === 0 ? (
                     <p className="px-5 py-6 text-sm text-[var(--text-muted)]">
-                      No milestones recorded yet
+                      {t.overview.noMilestonesYet}
                     </p>
                   ) : (
                     <ul className="divide-y divide-[var(--border-hairline)]">
-                      {recentUnlocks.map((ach) => (
-                        <li key={ach.id}>
-                          <button
-                            type="button"
-                            onClick={() => inspectAchievement(ach)}
-                            className="focus-ring w-full px-5 py-3 flex items-center gap-3 text-left hover:bg-[var(--bg-raised)]/60 transition-colors duration-150 cursor-pointer"
-                          >
-                            <MedalEmblem
-                              tier={ach.tier}
-                              branch={ach.branch}
-                              size={30}
-                              className="shrink-0"
-                            />
-                            <div className="min-w-0 flex-1">
-                              <p className="text-sm font-medium text-[var(--text-primary)] truncate">
-                                {ach.title}
-                              </p>
-                              <p className="text-xs text-[var(--text-muted)]">
-                                {TIER_LABELS[ach.tier]} · +{ach.xpEarned} XP
-                              </p>
-                            </div>
-                            <span className="text-xs font-mono tabular-nums text-[var(--text-muted)] shrink-0">
-                              {formatShortDate(ach.unlockedAt)}
-                            </span>
-                            <ChevronRight
-                              className="w-4 h-4 text-[var(--text-muted)] shrink-0"
-                              strokeWidth={1.5}
-                            />
-                          </button>
-                        </li>
-                      ))}
+                      {recentUnlocks.map((ach) => {
+                        const copy = getAchievementCopy(ach, locale);
+                        return (
+                          <li key={ach.id}>
+                            <button
+                              type="button"
+                              onClick={() => inspectAchievement(ach)}
+                              className="focus-ring w-full px-5 py-3 flex items-center gap-3 text-left hover:bg-[var(--bg-raised)]/60 transition-colors duration-150 cursor-pointer"
+                            >
+                              <MedalEmblem
+                                tier={ach.tier}
+                                branch={ach.branch}
+                                size={30}
+                                className="shrink-0"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <p className="text-sm font-medium text-[var(--text-primary)] truncate">
+                                  {copy.title}
+                                </p>
+                                <p className="text-xs text-[var(--text-muted)]">
+                                  {t.tiers[ach.tier]} · +{ach.xpEarned} XP
+                                </p>
+                              </div>
+                              <span className="text-xs font-mono tabular-nums text-[var(--text-muted)] shrink-0">
+                                {formatLocalizedShortDate(ach.unlockedAt, locale)}
+                              </span>
+                              <ChevronRight
+                                className="w-4 h-4 text-[var(--text-muted)] shrink-0"
+                                strokeWidth={1.5}
+                              />
+                            </button>
+                          </li>
+                        );
+                      })}
                     </ul>
                   )}
                 </section>
@@ -403,21 +410,21 @@ export function LiftDexExplorer({
                 <section className="hevy-card rounded-xl overflow-hidden">
                   <div className="px-5 py-4 border-b border-[var(--border-hairline)] flex items-center justify-between">
                     <h2 className="text-base font-medium text-[var(--text-primary)]">
-                      Branch mastery
+                      {t.overview.branchMastery}
                     </h2>
                     <button
                       type="button"
                       onClick={() => setActiveView("trees")}
                       className="focus-ring inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-text)] hover:underline cursor-pointer rounded"
                     >
-                      Open trees
+                      {t.overview.openTrees}
                       <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.5} />
                     </button>
                   </div>
 
                   <ul className="p-4 space-y-2.5">
                     {BRANCH_ORDER.map((branch) => {
-                      const meta = BRANCH_META[branch];
+                      const meta = getBranchTranslation(branch, locale);
                       const xp = evaluation.branchXp[branch];
                       const isDominant = branch === dominantBranch;
                       const count = evaluation.achievements.filter(
@@ -443,7 +450,7 @@ export function LiftDexExplorer({
                                 {meta.label}
                               </span>
                               <span className="text-xs font-mono tabular-nums text-[var(--text-secondary)] shrink-0">
-                                {xp.toLocaleString("en-US")} XP
+                                {formatLocalizedNumber(xp, locale)} XP
                               </span>
                             </div>
                             <div className="mt-1.5 flex items-center gap-3">
@@ -472,10 +479,10 @@ export function LiftDexExplorer({
                 <section className="hevy-card rounded-xl overflow-hidden">
                   <div className="px-5 py-4 border-b border-[var(--border-hairline)] flex items-center justify-between">
                     <h2 className="text-base font-medium text-[var(--text-primary)]">
-                      Medal cabinet
+                      {t.overview.medalCabinet}
                     </h2>
                     <span className="text-xs font-mono tabular-nums text-[var(--text-muted)]">
-                      {evaluation.unlockedCount} earned
+                      {t.overview.earnedCount(evaluation.unlockedCount)}
                     </span>
                   </div>
 
@@ -524,11 +531,11 @@ export function LiftDexExplorer({
             {/* Mobile-only horizontal scrollable branch strip (desktop uses sidebar) */}
             <div
               role="tablist"
-              aria-label="Mastery branches"
+              aria-label={t.nav.masteryBranches}
               className="lg:hidden flex flex-nowrap overflow-x-auto items-center gap-2 pb-1 -mx-1 px-1"
             >
               {BRANCH_ORDER.map((branch) => {
-                const meta = BRANCH_META[branch];
+                const meta = getBranchTranslation(branch, locale);
                 const isActive = activeBranch === branch;
                 const xp = evaluation.branchXp[branch];
                 return (
@@ -546,7 +553,7 @@ export function LiftDexExplorer({
                   >
                     <span>{meta.label}</span>
                     <span className="text-xs font-mono tabular-nums text-[var(--text-muted)]">
-                      {xp.toLocaleString("en-US")}
+                      {formatLocalizedNumber(xp, locale)}
                     </span>
                   </button>
                 );
@@ -577,24 +584,24 @@ export function LiftDexExplorer({
                     type="search"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search trophies"
-                    aria-label="Search trophies"
+                    placeholder={t.dex.searchPlaceholder}
+                    aria-label={t.dex.searchAria}
                     className="focus-ring w-full sm:w-56 h-9 pl-9 pr-3 rounded-lg bg-[var(--bg-card)] border border-[var(--border-control)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                   />
                 </div>
 
                 <div
                   role="group"
-                  aria-label="Filter trophies"
+                  aria-label={t.dex.filterAria}
                   className="flex flex-wrap items-center gap-1.5"
                 >
                   {(
                     [
-                      ["all", "All"],
-                      ["unlocked", "Unlocked"],
-                      ["in_progress", "In progress"],
-                      ["locked", "Locked"],
-                      ["fun", "Fun & Secrets"],
+                      ["all", t.dex.filterAll],
+                      ["unlocked", t.dex.filterUnlocked],
+                      ["in_progress", t.dex.filterInProgress],
+                      ["locked", t.dex.filterLocked],
+                      ["fun", t.dex.filterFun],
                     ] as const
                   ).map(([key, label]) => {
                     const active = filterMode === key;
@@ -619,11 +626,11 @@ export function LiftDexExplorer({
 
               <div className="flex items-center justify-between lg:justify-end gap-3 shrink-0">
                 <span className="text-xs font-mono tabular-nums text-[var(--text-muted)]">
-                  {filteredDex.length} shown
+                  {t.dex.shownCount(filteredDex.length)}
                 </span>
                 <div className="flex items-center gap-2">
                   <label htmlFor="dex-sort" className="text-xs text-[var(--text-muted)]">
-                    Sort by
+                    {t.dex.sortBy}
                   </label>
                   <select
                     id="dex-sort"
@@ -631,9 +638,9 @@ export function LiftDexExplorer({
                     onChange={(e) => setSortMode(e.target.value as DexSort)}
                     className="focus-ring h-9 px-3 rounded-lg bg-[var(--bg-card)] border border-[var(--border-control)] text-sm text-[var(--text-primary)] cursor-pointer"
                   >
-                    <option value="progress">Progress</option>
-                    <option value="rarity">Rarity</option>
-                    <option value="tier">Tier</option>
+                    <option value="progress">{t.dex.sortProgress}</option>
+                    <option value="rarity">{t.dex.sortRarity}</option>
+                    <option value="tier">{t.dex.sortTier}</option>
                   </select>
                 </div>
               </div>
@@ -643,16 +650,16 @@ export function LiftDexExplorer({
             <div className="hevy-card rounded-xl overflow-hidden">
               {/* Column Headers (desktop) */}
               <div className="hidden md:grid grid-cols-12 gap-4 px-5 py-3 border-b border-[var(--border-hairline)] bg-[var(--bg-raised)]/50 text-xs text-[var(--text-muted)]">
-                <div className="col-span-5">Trophy</div>
-                <div className="col-span-2">Tier</div>
-                <div className="col-span-3">Progress</div>
-                <div className="col-span-1 text-right">XP</div>
-                <div className="col-span-1 text-right">Rarity</div>
+                <div className="col-span-5">{t.dex.colTrophy}</div>
+                <div className="col-span-2">{t.dex.colTier}</div>
+                <div className="col-span-3">{t.dex.colProgress}</div>
+                <div className="col-span-1 text-right">{t.dex.colXp}</div>
+                <div className="col-span-1 text-right">{t.dex.colRarity}</div>
               </div>
 
               {filteredDex.length === 0 ? (
                 <div className="px-5 py-10 text-center text-sm text-[var(--text-muted)]">
-                  No trophies match this filter
+                  {t.dex.noMatches}
                 </div>
               ) : (
                 <ul className="divide-y divide-[var(--border-hairline)]">
@@ -660,6 +667,7 @@ export function LiftDexExplorer({
                     const isLocked = ach.tier === "NONE";
                     const isHiddenSecret = ach.secret && isLocked;
                     const pct = Math.round(progressRatio(ach) * 100);
+                    const copy = getAchievementCopy(ach, locale);
 
                     return (
                       <li key={ach.id}>
@@ -678,12 +686,12 @@ export function LiftDexExplorer({
                             />
                             <div className="min-w-0 flex-1">
                               <p className="text-sm font-medium text-[var(--text-primary)] truncate">
-                                {isHiddenSecret ? "Secret trophy" : ach.title}
+                                {isHiddenSecret ? t.trees.secretTrophy : copy.title}
                               </p>
                               <p className="text-xs text-[var(--text-secondary)] truncate mt-0.5">
                                 {isHiddenSecret
-                                  ? ach.secretHint ?? "Hidden milestone"
-                                  : ach.description}
+                                  ? copy.secretHint ?? t.dex.hiddenMilestone
+                                  : copy.description}
                               </p>
                             </div>
                           </div>
@@ -695,7 +703,7 @@ export function LiftDexExplorer({
                                 className="w-2 h-2 rounded-full shrink-0"
                                 style={{ backgroundColor: TIER_DOT_COLORS[ach.tier] }}
                               />
-                              {TIER_LABELS[ach.tier]}
+                              {t.tiers[ach.tier]}
                             </span>
                             <div className="md:hidden flex items-center gap-2 text-xs font-mono tabular-nums text-[var(--text-muted)]">
                               <span>+{ach.xpEarned} XP</span>
@@ -709,14 +717,18 @@ export function LiftDexExplorer({
                           <div className="md:col-span-3 space-y-1.5">
                             {isHiddenSecret ? (
                               <span className="text-xs font-mono text-[var(--text-muted)]">
-                                Hidden until earned
+                                {t.dex.hiddenUntilEarned}
                               </span>
                             ) : (
                               <>
                                 <div className="flex items-center justify-between text-xs font-mono tabular-nums">
                                   <span className="text-[var(--text-primary)]">
-                                    {formatMetric(ach.currentValue)} /{" "}
-                                    {formatMetricWithUnit(ach.nextTarget, ach.unit)}
+                                    {formatLocalizedNumber(ach.currentValue, locale)} /{" "}
+                                    {formatLocalizedMetricWithUnit(
+                                      ach.nextTarget,
+                                      ach.unit,
+                                      locale
+                                    )}
                                   </span>
                                   <span className="text-[var(--text-muted)]">{pct}%</span>
                                 </div>
@@ -757,6 +769,15 @@ export function LiftDexExplorer({
               )}
             </div>
           </div>
+        )}
+
+        {/* VIEW 4: SETTINGS */}
+        {activeView === "settings" && (
+          <SettingsView
+            username={username}
+            isDemo={isDemo}
+            accountSettings={accountSettings}
+          />
         )}
       </div>
       {isDemo && (

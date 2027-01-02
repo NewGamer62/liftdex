@@ -3,6 +3,13 @@
 import { useEffect, useMemo } from "react";
 import { Download, Globe, X } from "lucide-react";
 import type { EvaluationResult, Tier } from "@/lib/achievements/types";
+import {
+  formatLocalizedMetricWithUnit,
+  formatLocalizedNumber,
+  getAchievementCopy,
+  getRpgClassLabel,
+  useI18n,
+} from "@/lib/i18n";
 import { MedalEmblem } from "./MedalEmblem";
 
 interface TrophyRevealModalProps {
@@ -26,27 +33,23 @@ const TIER_RANK: Record<Tier, number> = {
   NONE: 0,
 };
 
-const TIER_BADGE: Record<Exclude<Tier, "NONE">, { label: string; color: string; bg: string; border: string }> = {
+const TIER_STYLE: Record<Exclude<Tier, "NONE">, { color: string; bg: string; border: string }> = {
   PLATINUM: {
-    label: "Platinum",
     color: "#7DE2FF",
     bg: "rgba(56,189,248,0.14)",
     border: "rgba(56,189,248,0.35)",
   },
   GOLD: {
-    label: "Gold",
     color: "#FDE047",
     bg: "rgba(234,179,8,0.14)",
     border: "rgba(234,179,8,0.35)",
   },
   SILVER: {
-    label: "Silver",
     color: "#E2E8F0",
     bg: "rgba(148,163,184,0.14)",
     border: "rgba(148,163,184,0.35)",
   },
   BRONZE: {
-    label: "Bronze",
     color: "#FDBA74",
     bg: "rgba(198,123,70,0.16)",
     border: "rgba(198,123,70,0.38)",
@@ -65,6 +68,8 @@ export function TrophyRevealModal({
   onEnablePublic,
   enablingPublic = false,
 }: TrophyRevealModalProps) {
+  const { locale, t } = useI18n();
+
   useEffect(() => {
     if (!open) return;
     function onKeyDown(e: KeyboardEvent) {
@@ -114,22 +119,22 @@ export function TrophyRevealModal({
         <div className="px-6 pt-5 pb-4 flex items-start justify-between gap-3">
           <div>
             <p className="text-xs font-mono uppercase tracking-wider text-[var(--accent-text)]">
-              {isDemo ? "Demo reveal preview" : "Sync complete"}
+              {isDemo ? t.reveal.demoPreview : t.reveal.syncComplete}
             </p>
             <h2
               id="trophy-reveal-title"
               className="text-2xl font-semibold tracking-tight text-[var(--text-primary)] mt-1"
             >
-              {evaluation.unlockedCount} trophies unlocked
+              {t.reveal.trophiesUnlocked(evaluation.unlockedCount)}
             </h2>
             <p className="text-sm text-[var(--text-secondary)] mt-0.5">
-              {displayName} · {workoutCount.toLocaleString("en-US")} workouts analyzed
+              {t.reveal.workoutsAnalyzed(displayName, formatLocalizedNumber(workoutCount, locale))}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close trophy reveal"
+            aria-label={t.reveal.closeReveal}
             className="focus-ring inline-flex items-center justify-center w-8 h-8 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-raised)] transition-colors duration-150 cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" strokeWidth={1.5} />
@@ -140,15 +145,16 @@ export function TrophyRevealModal({
           {/* RPG Class & Level summary */}
           <div className="rounded-xl p-4 bg-[var(--bg-raised)]/70 border border-[var(--border-hairline)] flex items-center justify-between gap-3">
             <div>
-              <p className="text-xs text-[var(--text-muted)]">Assigned class</p>
+              <p className="text-xs text-[var(--text-muted)]">{t.reveal.assignedClass}</p>
               <p className="text-lg font-semibold text-[var(--text-primary)]">
-                Level {evaluation.level} · {evaluation.rpgClass}
+                {t.reveal.levelLabel(evaluation.level)} ·{" "}
+                {getRpgClassLabel(evaluation.rpgClass, locale)}
               </p>
             </div>
             <div className="text-right">
-              <p className="text-xs text-[var(--text-muted)]">Total XP</p>
+              <p className="text-xs text-[var(--text-muted)]">{t.reveal.totalXpLabel}</p>
               <p className="text-lg font-mono tabular-nums font-medium text-[var(--text-primary)]">
-                {evaluation.xp.toLocaleString("en-US")}
+                {formatLocalizedNumber(evaluation.xp, locale)}
               </p>
             </div>
           </div>
@@ -156,20 +162,22 @@ export function TrophyRevealModal({
           {/* 4-tier tally */}
           <div className="grid grid-cols-4 gap-2">
             {(["PLATINUM", "GOLD", "SILVER", "BRONZE"] as const).map((tier) => {
-              const badge = TIER_BADGE[tier];
+              const style = TIER_STYLE[tier];
               return (
                 <div
                   key={tier}
                   className="rounded-xl py-3 px-2 text-center border"
-                  style={{ backgroundColor: badge.bg, borderColor: badge.border }}
+                  style={{ backgroundColor: style.bg, borderColor: style.border }}
                 >
                   <p
                     className="text-xl font-mono tabular-nums font-semibold leading-none"
-                    style={{ color: badge.color }}
+                    style={{ color: style.color }}
                   >
                     {evaluation.tierCounts[tier]}
                   </p>
-                  <p className="text-[11px] text-[var(--text-secondary)] mt-1.5">{badge.label}</p>
+                  <p className="text-[11px] text-[var(--text-secondary)] mt-1.5">
+                    {t.tiers[tier]}
+                  </p>
                 </div>
               );
             })}
@@ -178,34 +186,42 @@ export function TrophyRevealModal({
           {/* Top 3 trophies */}
           {topTrophies.length > 0 && (
             <div className="space-y-2">
-              <p className="text-xs text-[var(--text-muted)]">Top unlocked trophies</p>
+              <p className="text-xs text-[var(--text-muted)]">{t.reveal.topUnlocked}</p>
               <ul className="space-y-2">
                 {topTrophies.map((ach) => {
-                  const badge = TIER_BADGE[ach.tier as Exclude<Tier, "NONE">];
+                  const style = TIER_STYLE[ach.tier as Exclude<Tier, "NONE">];
+                  const copy = getAchievementCopy(ach, locale);
                   return (
                     <li
                       key={ach.id}
                       className="rounded-xl px-3.5 py-2.5 bg-[var(--bg-raised)]/50 border border-[var(--border-hairline)] flex items-center gap-3"
                     >
-                      <MedalEmblem tier={ach.tier} branch={ach.branch} size={36} className="shrink-0" />
+                      <MedalEmblem
+                        tier={ach.tier}
+                        branch={ach.branch}
+                        size={36}
+                        className="shrink-0"
+                      />
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium text-[var(--text-primary)] truncate">
-                          {ach.title}
+                          {copy.title}
                         </p>
                         <p className="text-xs font-mono tabular-nums text-[var(--text-muted)]">
-                          {ach.currentValue.toLocaleString("en-US")} {ach.unit}
-                          {ach.rarityPercent !== undefined ? ` · ${ach.rarityPercent}% of lifters` : ""}
+                          {formatLocalizedMetricWithUnit(ach.currentValue, ach.unit, locale)}
+                          {ach.rarityPercent !== undefined
+                            ? ` · ${t.reveal.ofLiftersShort(ach.rarityPercent)}`
+                            : ""}
                         </p>
                       </div>
                       <span
                         className="text-[11px] font-medium px-2 py-0.5 rounded-md border shrink-0"
                         style={{
-                          color: badge.color,
-                          backgroundColor: badge.bg,
-                          borderColor: badge.border,
+                          color: style.color,
+                          backgroundColor: style.bg,
+                          borderColor: style.border,
                         }}
                       >
-                        {badge.label}
+                        {t.tiers[ach.tier]}
                       </span>
                     </li>
                   );
@@ -219,10 +235,10 @@ export function TrophyRevealModal({
             <div className="rounded-xl p-3.5 bg-[var(--bg-raised)]/60 border border-[var(--border-control)] flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-sm font-medium text-[var(--text-primary)]">
-                  Your profile is private
+                  {t.reveal.profilePrivateTitle}
                 </p>
                 <p className="text-xs text-[var(--text-muted)]">
-                  Opt in to unlock your shareable `/u/{username}` link.
+                  {t.reveal.profilePrivateDesc(username)}
                 </p>
               </div>
               <button
@@ -232,7 +248,7 @@ export function TrophyRevealModal({
                 className="focus-ring inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[var(--bg-card)] hover:bg-[var(--bg-raised)] border border-[var(--border-control)] text-xs font-medium text-[var(--text-primary)] transition-colors duration-150 cursor-pointer shrink-0 disabled:opacity-60"
               >
                 <Globe className="w-3.5 h-3.5 text-[var(--accent)]" strokeWidth={1.5} />
-                <span>{enablingPublic ? "Enabling..." : "Make public"}</span>
+                <span>{enablingPublic ? t.reveal.enabling : t.reveal.makePublic}</span>
               </button>
             </div>
           )}
@@ -240,7 +256,7 @@ export function TrophyRevealModal({
           {!isDemo && isPublic && (
             <p className="text-xs text-[var(--semantic-positive)] flex items-center gap-1.5">
               <Globe className="w-3.5 h-3.5" strokeWidth={1.5} />
-              <span>Public profile enabled at /u/{username}</span>
+              <span>{t.reveal.publicEnabledAt(username)}</span>
             </p>
           )}
         </div>
@@ -252,14 +268,14 @@ export function TrophyRevealModal({
             className="focus-ring inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-lg bg-[var(--bg-raised)] hover:bg-[var(--bg-card)] border border-[var(--border-control)] text-sm font-medium text-[var(--text-primary)] transition-colors duration-150"
           >
             <Download className="w-4 h-4" strokeWidth={1.5} />
-            <span>Download Story Card (9:16)</span>
+            <span>{t.reveal.downloadStoryCard}</span>
           </a>
           <button
             type="button"
             onClick={onClose}
             className="focus-ring inline-flex items-center justify-center h-9 px-4 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-sm font-medium transition-colors duration-150 cursor-pointer"
           >
-            Explore Mastery Trees
+            {t.reveal.exploreTrees}
           </button>
         </div>
       </div>

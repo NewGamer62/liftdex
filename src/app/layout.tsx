@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     "Track Hevy workout history through connected mastery trees, tiered Bronze-to-Platinum trophies, and community rarity stats.",
 };
 
-const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("liftdex-theme");if(t!=="light"&&t!=="dark"){t="dark";}document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme="dark";}})();`;
+const PREFS_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("liftdex-theme");if(t!=="light"&&t!=="dark"){t="dark";}document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme="dark";}try{var l=localStorage.getItem("liftdex-locale");var ok=["en","fr","es","de"];if(ok.indexOf(l)===-1){var nav=(navigator.language||"en").slice(0,2).toLowerCase();l=ok.indexOf(nav)!==-1?nav:"en";}document.documentElement.dataset.locale=l;document.documentElement.lang=l;}catch(e){document.documentElement.dataset.locale="en";document.documentElement.lang="en";}})();`;
 
 export default function RootLayout({
   children,
@@ -31,11 +31,12 @@ export default function RootLayout({
     <html
       lang="en"
       data-theme="dark"
+      data-locale="en"
       suppressHydrationWarning
       className={`${inter.variable} ${mono.variable}`}
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: PREFS_INIT_SCRIPT }} />
       </head>
       <body className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] antialiased font-sans">
         {children}

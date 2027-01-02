@@ -2,8 +2,17 @@
 
 import { forwardRef, useMemo, useRef } from "react";
 import { Check, Lock } from "lucide-react";
-import { BRANCH_META } from "@/lib/achievements/catalog";
 import type { BranchId, EvaluatedAchievement, Tier } from "@/lib/achievements/types";
+import {
+  formatLocalizedLongDate,
+  formatLocalizedMetricWithUnit,
+  formatLocalizedNumber,
+  formatLocalizedUnit,
+  getAchievementCopy,
+  getBranchTranslation,
+  getComparisonLabel,
+  useI18n,
+} from "@/lib/i18n";
 import { MedalEmblem } from "./MedalEmblem";
 
 interface MasteryTreeCanvasProps {
@@ -142,14 +151,6 @@ const TREE_TOPOLOGIES: Record<BranchId, TreeTopology> = {
 
 const TIER_ORDER: Array<Exclude<Tier, "NONE">> = ["BRONZE", "SILVER", "GOLD", "PLATINUM"];
 
-const TIER_LABELS: Record<Tier, string> = {
-  NONE: "Locked",
-  BRONZE: "Bronze",
-  SILVER: "Silver",
-  GOLD: "Gold",
-  PLATINUM: "Platinum",
-};
-
 const TIER_DOT_COLORS: Record<Tier, string> = {
   NONE: "var(--border-strong)",
   BRONZE: "#C67B46",
@@ -157,53 +158,6 @@ const TIER_DOT_COLORS: Record<Tier, string> = {
   GOLD: "#EAB308",
   PLATINUM: "#38BDF8",
 };
-
-const SINGULAR_UNIT_MAP: Record<string, string> = {
-  runs: "run",
-  sessions: "session",
-  workouts: "workout",
-  weeks: "week",
-  sets: "set",
-  reps: "rep",
-  tons: "ton",
-  notes: "note",
-  posts: "post",
-  comebacks: "comeback",
-  holidays: "holiday",
-  weekends: "weekend",
-  muscles: "muscle",
-  types: "type",
-  exercises: "exercise",
-  hours: "hour",
-  PRs: "PR",
-};
-
-export function formatMetric(value: number): string {
-  if (Number.isInteger(value)) return value.toLocaleString("en-US");
-  return value.toLocaleString("en-US", { maximumFractionDigits: 2 });
-}
-
-export function formatUnit(value: number, unit: string): string {
-  if (value === 1 && SINGULAR_UNIT_MAP[unit]) {
-    return SINGULAR_UNIT_MAP[unit];
-  }
-  return unit;
-}
-
-export function formatMetricWithUnit(value: number, unit: string): string {
-  return `${formatMetric(value)} ${formatUnit(value, unit)}`;
-}
-
-function formatDate(iso: string | null): string | null {
-  if (!iso) return null;
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return null;
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  }).format(date);
-}
 
 function buildCurvePath(from: NodeCoord, to: NodeCoord): string {
   const x1 = from.xPct * 10;
@@ -220,8 +174,9 @@ export function MasteryTreeCanvas({
   selectedId,
   onSelect,
 }: MasteryTreeCanvasProps) {
+  const { locale, t } = useI18n();
   const topology = TREE_TOPOLOGIES[branch];
-  const meta = BRANCH_META[branch];
+  const meta = getBranchTranslation(branch, locale);
   const inspectorRef = useRef<HTMLElement | null>(null);
 
   const byId = useMemo(() => {
@@ -279,21 +234,18 @@ export function MasteryTreeCanvas({
           </div>
           <div className="flex items-center gap-3 text-xs text-[var(--text-secondary)] shrink-0">
             <span className="font-mono tabular-nums">
-              {unlockedInBranch}/{achievements.length} earned
+              {t.trees.earnedRatio(unlockedInBranch, achievements.length)}
             </span>
             <span className="hidden sm:inline text-[var(--border-strong)]">|</span>
             <span className="hidden sm:inline text-[var(--text-muted)]">
-              Class: <span className="text-[var(--text-primary)]">{meta.rpgClass}</span>
+              {t.trees.classLabel} <span className="text-[var(--text-primary)]">{meta.rpgClass}</span>
             </span>
           </div>
         </div>
 
         {/* DESKTOP (>= md): Fluid responsive connected SVG graph — zero horizontal scroll */}
         <div className="hidden md:block bg-[var(--bg-canvas)]/40 px-4">
-          <div
-            className="relative w-full select-none"
-            style={{ height: `${canvasHeight}px` }}
-          >
+          <div className="relative w-full select-none" style={{ height: `${canvasHeight}px` }}>
             <svg
               viewBox={`0 0 1000 ${canvasHeight}`}
               preserveAspectRatio="none"
@@ -348,6 +300,7 @@ export function MasteryTreeCanvas({
               const isSelected = selected?.id === ach.id;
               const isLocked = ach.tier === "NONE";
               const isHiddenSecret = ach.secret && isLocked;
+              const copy = getAchievementCopy(ach, locale);
 
               return (
                 <button
@@ -367,12 +320,12 @@ export function MasteryTreeCanvas({
                   <MedalEmblem tier={ach.tier} branch={ach.branch} size={36} className="shrink-0" />
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-medium text-[var(--text-primary)] line-clamp-2 leading-4">
-                      {isHiddenSecret ? "Secret trophy" : ach.title}
+                      {isHiddenSecret ? t.trees.secretTrophy : copy.title}
                     </p>
                     <p className="text-[11px] font-mono tabular-nums text-[var(--text-muted)] mt-1 truncate leading-4">
                       {isHiddenSecret
-                        ? "Hidden"
-                        : formatMetricWithUnit(ach.currentValue, ach.unit)}
+                        ? t.trees.hidden
+                        : formatLocalizedMetricWithUnit(ach.currentValue, ach.unit, locale)}
                     </p>
                   </div>
                 </button>
@@ -391,6 +344,7 @@ export function MasteryTreeCanvas({
               const nextNode = positionedNodes[idx + 1]?.ach;
               const edgeUnlocked =
                 nextNode && ach.tier !== "NONE" && nextNode.tier !== "NONE";
+              const copy = getAchievementCopy(ach, locale);
 
               return (
                 <li key={ach.id} className="relative pl-6">
@@ -427,12 +381,12 @@ export function MasteryTreeCanvas({
                     <MedalEmblem tier={ach.tier} branch={ach.branch} size={36} className="shrink-0" />
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium text-[var(--text-primary)] leading-5">
-                        {isHiddenSecret ? "Secret trophy" : ach.title}
+                        {isHiddenSecret ? t.trees.secretTrophy : copy.title}
                       </p>
                       <p className="text-xs font-mono tabular-nums text-[var(--text-muted)] mt-0.5">
                         {isHiddenSecret
-                          ? "Hidden"
-                          : formatMetricWithUnit(ach.currentValue, ach.unit)}
+                          ? t.trees.hidden
+                          : formatLocalizedMetricWithUnit(ach.currentValue, ach.unit, locale)}
                       </p>
                     </div>
                     <span className="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)] shrink-0">
@@ -440,7 +394,7 @@ export function MasteryTreeCanvas({
                         className="w-2 h-2 rounded-full"
                         style={{ backgroundColor: TIER_DOT_COLORS[ach.tier] }}
                       />
-                      {TIER_LABELS[ach.tier]}
+                      {t.tiers[ach.tier]}
                     </span>
                   </button>
                 </li>
@@ -454,14 +408,14 @@ export function MasteryTreeCanvas({
           <div className="flex items-center gap-4">
             <span className="inline-flex items-center gap-2">
               <span className="w-5 h-0.5 bg-[var(--accent)] inline-block rounded-full" />
-              Unlocked path
+              {t.trees.unlockedPath}
             </span>
             <span className="inline-flex items-center gap-2">
               <span className="w-5 border-t border-dashed border-[var(--border-strong)] inline-block" />
-              Locked path
+              {t.trees.lockedPath}
             </span>
           </div>
-          <span>Select a node to inspect thresholds</span>
+          <span>{t.trees.selectNodeHint}</span>
         </div>
       </div>
 
@@ -473,24 +427,26 @@ export function MasteryTreeCanvas({
 
 const AchievementInspector = forwardRef<HTMLElement, { ach: EvaluatedAchievement }>(
   function AchievementInspector({ ach }, ref) {
+    const { locale, t } = useI18n();
     const isLocked = ach.tier === "NONE";
     const isHiddenSecret = ach.secret && isLocked;
-    const unlockedDate = formatDate(ach.unlockedAt);
+    const unlockedDate = formatLocalizedLongDate(ach.unlockedAt, locale);
+    const copy = getAchievementCopy(ach, locale);
 
     // 4 equal-width tier segments, each filling proportionally within its own range
-    const segments = TIER_ORDER.map((t, index) => {
+    const segments = TIER_ORDER.map((tierKey, index) => {
       const prevBound = index === 0 ? 0 : ach.tiers[TIER_ORDER[index - 1]];
-      const target = ach.tiers[t];
+      const target = ach.tiers[tierKey];
       const span = Math.max(0.0001, target - prevBound);
       const fill = Math.min(1, Math.max(0, (ach.currentValue - prevBound) / span));
       const reached = ach.currentValue >= target;
-      return { tier: t, target, fill, reached };
+      return { tier: tierKey, target, fill, reached };
     });
 
     return (
       <aside
         ref={ref}
-        aria-label="Milestone inspector"
+        aria-label={t.trees.inspectorAria}
         className="xl:col-span-4 hevy-card rounded-xl p-5 space-y-5"
       >
         {/* Header */}
@@ -498,7 +454,7 @@ const AchievementInspector = forwardRef<HTMLElement, { ach: EvaluatedAchievement
           <MedalEmblem tier={ach.tier} branch={ach.branch} size={52} className="shrink-0" />
           <div className="min-w-0 flex-1">
             <h3 className="text-base font-medium text-[var(--text-primary)] leading-5">
-              {isHiddenSecret ? "Secret trophy" : ach.title}
+              {isHiddenSecret ? t.trees.secretTrophy : copy.title}
             </h3>
             <div className="flex items-center gap-2 mt-1.5 flex-wrap">
               <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[var(--bg-raised)] border border-[var(--border-control)] text-xs text-[var(--text-secondary)]">
@@ -506,12 +462,12 @@ const AchievementInspector = forwardRef<HTMLElement, { ach: EvaluatedAchievement
                   className="w-2 h-2 rounded-full shrink-0"
                   style={{ backgroundColor: TIER_DOT_COLORS[ach.tier] }}
                 />
-                {TIER_LABELS[ach.tier]}
+                {t.tiers[ach.tier]}
               </span>
               {ach.secret && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--bg-raised)] border border-[var(--border-control)] text-xs text-[var(--text-muted)]">
                   <Lock className="w-3 h-3" strokeWidth={1.5} />
-                  Secret
+                  {t.trees.secretBadge}
                 </span>
               )}
             </div>
@@ -520,9 +476,7 @@ const AchievementInspector = forwardRef<HTMLElement, { ach: EvaluatedAchievement
 
         {/* Description or secret hint */}
         <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-          {isHiddenSecret
-            ? ach.secretHint ?? "Keep logging varied workouts to reveal this milestone."
-            : ach.description}
+          {isHiddenSecret ? copy.secretHint ?? t.trees.secretDefaultHint : copy.description}
         </p>
 
         {/* Current value + 4-Segment Equal-Width Tier Bar */}
@@ -531,23 +485,25 @@ const AchievementInspector = forwardRef<HTMLElement, { ach: EvaluatedAchievement
             <div className="flex items-baseline justify-between gap-2 flex-wrap">
               <div>
                 <span className="text-2xl font-medium font-mono tabular-nums text-[var(--text-primary)]">
-                  {formatMetric(ach.currentValue)}
+                  {formatLocalizedNumber(ach.currentValue, locale)}
                 </span>
                 <span className="text-xs font-mono text-[var(--text-muted)] ml-1.5">
-                  {formatUnit(ach.currentValue, ach.unit)}
+                  {formatLocalizedUnit(ach.currentValue, ach.unit, locale)}
                 </span>
               </div>
               <span className="text-xs font-mono tabular-nums text-[var(--text-secondary)]">
                 {ach.tier === "PLATINUM"
-                  ? "Max tier reached"
-                  : `Next: ${formatMetricWithUnit(ach.nextTarget, ach.unit)}`}
+                  ? t.trees.maxTierReached
+                  : t.trees.nextTarget(
+                      formatLocalizedMetricWithUnit(ach.nextTarget, ach.unit, locale)
+                    )}
               </span>
             </div>
 
             {/* 4 equal-width segments directly paired with their threshold cells */}
             <div className="grid grid-cols-4 gap-2">
-              {segments.map(({ tier: t, target, fill, reached }) => (
-                <div key={t} className="space-y-2">
+              {segments.map(({ tier: tierKey, target, fill, reached }) => (
+                <div key={tierKey} className="space-y-2">
                   <div className="h-2 rounded-full bg-[var(--track-bg)] border border-[var(--border-hairline)] overflow-hidden">
                     <div
                       className="h-full w-full origin-left rounded-full bg-[var(--accent)] transition-transform duration-200"
@@ -563,7 +519,7 @@ const AchievementInspector = forwardRef<HTMLElement, { ach: EvaluatedAchievement
                   >
                     <div className="flex items-center justify-between gap-1">
                       <span className="text-[11px] text-[var(--text-muted)] truncate">
-                        {TIER_LABELS[t]}
+                        {t.tiers[tierKey]}
                       </span>
                       {reached && (
                         <Check
@@ -573,7 +529,7 @@ const AchievementInspector = forwardRef<HTMLElement, { ach: EvaluatedAchievement
                       )}
                     </div>
                     <p className="text-xs font-mono tabular-nums font-medium text-[var(--text-primary)] mt-1 truncate">
-                      {formatMetric(target)}
+                      {formatLocalizedNumber(target, locale)}
                     </p>
                   </div>
                 </div>
@@ -582,7 +538,7 @@ const AchievementInspector = forwardRef<HTMLElement, { ach: EvaluatedAchievement
           </div>
         ) : (
           <div className="rounded-lg p-3.5 bg-[var(--bg-raised)] border border-[var(--border-control)] text-xs text-[var(--text-secondary)]">
-            Thresholds stay hidden until the Bronze tier is earned
+            {t.trees.hiddenThresholdsNotice}
           </div>
         )}
 
@@ -591,7 +547,7 @@ const AchievementInspector = forwardRef<HTMLElement, { ach: EvaluatedAchievement
           <div className="rounded-xl p-3.5 bg-[var(--bg-canvas)]/70 border border-[var(--border-control)] space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
-                Workout proof
+                {t.trees.workoutProof}
               </span>
               <span className="text-xs font-medium text-[var(--text-primary)] truncate">
                 {ach.comparison.exerciseTitle}
@@ -600,30 +556,32 @@ const AchievementInspector = forwardRef<HTMLElement, { ach: EvaluatedAchievement
             <div className="grid grid-cols-2 gap-2.5">
               <div className="rounded-lg p-2.5 bg-[var(--bg-raised)] border border-[var(--border-hairline)] space-y-1 min-w-0">
                 <span className="inline-block text-[10px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
-                  {ach.comparison.before.label}
+                  {getComparisonLabel(ach.comparison.before.label, locale)}
                 </span>
                 <p className="text-sm font-mono tabular-nums font-medium text-[var(--text-primary)]">
-                  {formatMetric(ach.comparison.before.weightKg)} kg × {ach.comparison.before.reps}
+                  {formatLocalizedNumber(ach.comparison.before.weightKg, locale)} kg ×{" "}
+                  {ach.comparison.before.reps}
                 </p>
                 <p className="text-xs text-[var(--text-secondary)] truncate">
                   {ach.comparison.before.workoutTitle}
                 </p>
                 <p className="text-[11px] font-mono tabular-nums text-[var(--text-muted)]">
-                  {formatDate(ach.comparison.before.date)}
+                  {formatLocalizedLongDate(ach.comparison.before.date, locale)}
                 </p>
               </div>
               <div className="rounded-lg p-2.5 bg-[var(--bg-raised)] border border-[var(--accent)]/50 space-y-1 min-w-0">
                 <span className="inline-block text-[10px] font-medium uppercase tracking-wider text-[var(--accent-text)]">
-                  {ach.comparison.after.label}
+                  {getComparisonLabel(ach.comparison.after.label, locale)}
                 </span>
                 <p className="text-sm font-mono tabular-nums font-medium text-[var(--text-primary)]">
-                  {formatMetric(ach.comparison.after.weightKg)} kg × {ach.comparison.after.reps}
+                  {formatLocalizedNumber(ach.comparison.after.weightKg, locale)} kg ×{" "}
+                  {ach.comparison.after.reps}
                 </p>
                 <p className="text-xs text-[var(--text-secondary)] truncate">
                   {ach.comparison.after.workoutTitle}
                 </p>
                 <p className="text-[11px] font-mono tabular-nums text-[var(--text-muted)]">
-                  {formatDate(ach.comparison.after.date)}
+                  {formatLocalizedLongDate(ach.comparison.after.date, locale)}
                 </p>
               </div>
             </div>
@@ -633,22 +591,22 @@ const AchievementInspector = forwardRef<HTMLElement, { ach: EvaluatedAchievement
         {/* Structured Meta Rows (no raw internal IDs) */}
         <dl className="border-t border-[var(--border-hairline)] pt-4 space-y-2.5 text-sm">
           <div className="flex items-center justify-between gap-3">
-            <dt className="text-[var(--text-muted)]">XP earned</dt>
+            <dt className="text-[var(--text-muted)]">{t.trees.xpEarned}</dt>
             <dd className="font-mono tabular-nums text-[var(--text-primary)]">
-              +{ach.xpEarned.toLocaleString("en-US")} XP
+              +{formatLocalizedNumber(ach.xpEarned, locale)} XP
             </dd>
           </div>
           <div className="flex items-center justify-between gap-3">
-            <dt className="text-[var(--text-muted)]">Community rarity</dt>
+            <dt className="text-[var(--text-muted)]">{t.trees.communityRarity}</dt>
             <dd className="font-mono tabular-nums text-[var(--text-primary)]">
               {ach.rarityPercent !== undefined
-                ? `${ach.rarityPercent.toFixed(1)}% of lifters`
-                : "Unranked"}
+                ? t.trees.ofLifters(ach.rarityPercent.toFixed(1))
+                : t.trees.unranked}
             </dd>
           </div>
           {unlockedDate && (
             <div className="flex items-center justify-between gap-3">
-              <dt className="text-[var(--text-muted)]">Latest milestone</dt>
+              <dt className="text-[var(--text-muted)]">{t.trees.latestMilestone}</dt>
               <dd className="font-mono tabular-nums text-[var(--text-secondary)]">
                 {unlockedDate}
               </dd>

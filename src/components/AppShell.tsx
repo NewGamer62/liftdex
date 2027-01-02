@@ -2,12 +2,16 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { GitBranch, LayoutGrid, ListChecks, Menu, X } from "lucide-react";
-import { BRANCH_META } from "@/lib/achievements/catalog";
+import { GitBranch, LayoutGrid, ListChecks, Menu, Settings, X } from "lucide-react";
 import type { BranchId, EvaluationResult } from "@/lib/achievements/types";
-import { ThemeToggle } from "./ThemeToggle";
+import {
+  formatLocalizedNumber,
+  getBranchTranslation,
+  getRpgClassLabel,
+  useI18n,
+} from "@/lib/i18n";
 
-export type WorkspaceView = "overview" | "trees" | "dex";
+export type WorkspaceView = "overview" | "trees" | "dex" | "settings";
 
 interface AppShellProps {
   activeView: WorkspaceView;
@@ -26,18 +30,6 @@ interface AppShellProps {
 
 const BRANCH_ORDER: BranchId[] = ["strength", "volume", "consistency", "mastery", "chaos"];
 
-const VIEW_LABELS: Record<WorkspaceView, string> = {
-  overview: "Overview",
-  trees: "Mastery trees",
-  dex: "Trophy dex",
-};
-
-const NAV_ITEMS: Array<{ id: WorkspaceView; label: string; icon: typeof LayoutGrid }> = [
-  { id: "overview", label: "Overview", icon: LayoutGrid },
-  { id: "trees", label: "Mastery trees", icon: GitBranch },
-  { id: "dex", label: "Trophy dex", icon: ListChecks },
-];
-
 export function AppShell({
   activeView,
   onSelectView,
@@ -53,6 +45,7 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { locale, t } = useI18n();
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -62,6 +55,20 @@ export function AppShell({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [mobileOpen]);
+
+  const viewLabels: Record<WorkspaceView, string> = {
+    overview: t.nav.overview,
+    trees: t.nav.trees,
+    dex: t.nav.dex,
+    settings: t.nav.settings,
+  };
+
+  const navItems: Array<{ id: WorkspaceView; label: string; icon: typeof LayoutGrid }> = [
+    { id: "overview", label: t.nav.overview, icon: LayoutGrid },
+    { id: "trees", label: t.nav.trees, icon: GitBranch },
+    { id: "dex", label: t.nav.dex, icon: ListChecks },
+    { id: "settings", label: t.nav.settings, icon: Settings },
+  ];
 
   const xpPercent = Math.min(
     100,
@@ -103,13 +110,13 @@ export function AppShell({
           <span className="text-base font-semibold tracking-tight leading-none text-[var(--text-primary)]">
             LiftDex
           </span>
-          <span className="text-xs text-[var(--text-muted)] leading-none">for Hevy</span>
+          <span className="text-xs text-[var(--text-muted)] leading-none">{t.nav.forHevy}</span>
         </Link>
 
         <button
           type="button"
           onClick={() => setMobileOpen(false)}
-          aria-label="Close navigation menu"
+          aria-label={t.nav.closeMenu}
           className="focus-ring lg:hidden inline-flex items-center justify-center w-8 h-8 rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-raised)] transition-colors duration-150 cursor-pointer"
         >
           <X className="w-4 h-4" strokeWidth={1.5} />
@@ -119,9 +126,9 @@ export function AppShell({
       {/* Navigation */}
       <div className="flex-1 overflow-y-auto px-3 py-4">
         <nav aria-label="Primary navigation">
-          <p className="px-2.5 mb-2 text-xs text-[var(--text-muted)]">Workspace</p>
+          <p className="px-2.5 mb-2 text-xs text-[var(--text-muted)]">{t.nav.workspace}</p>
           <ul className="space-y-0.5">
-            {NAV_ITEMS.map((item) => {
+            {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeView === item.id;
               return (
@@ -154,10 +161,12 @@ export function AppShell({
             })}
           </ul>
 
-          <p className="px-2.5 mt-6 mb-2 text-xs text-[var(--text-muted)]">Mastery branches</p>
+          <p className="px-2.5 mt-6 mb-2 text-xs text-[var(--text-muted)]">
+            {t.nav.masteryBranches}
+          </p>
           <ul className="space-y-0.5">
             {BRANCH_ORDER.map((branch) => {
-              const meta = BRANCH_META[branch];
+              const meta = getBranchTranslation(branch, locale);
               const isBranchActive = activeView === "trees" && activeBranch === branch;
               const xp = evaluation.branchXp[branch];
               return (
@@ -181,7 +190,7 @@ export function AppShell({
                     />
                     <span className="truncate flex-1 text-left">{meta.label}</span>
                     <span className="text-xs font-mono tabular-nums text-[var(--text-muted)] shrink-0">
-                      {xp.toLocaleString("en-US")}
+                      {formatLocalizedNumber(xp, locale)}
                     </span>
                   </button>
                 </li>
@@ -202,15 +211,15 @@ export function AppShell({
               <p className="text-xs font-mono text-[var(--text-muted)] truncate">@{username}</p>
             </div>
             <span className="px-2 py-0.5 rounded-md bg-[var(--bg-raised)] border border-[var(--border-control)] text-xs font-mono tabular-nums text-[var(--text-primary)] shrink-0">
-              Lv. {evaluation.level}
+              {t.nav.lvShort(evaluation.level)}
             </span>
           </div>
 
           <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
-            <span className="truncate">{evaluation.rpgClass}</span>
+            <span className="truncate">{getRpgClassLabel(evaluation.rpgClass, locale)}</span>
             {isDemo && (
               <span className="text-[11px] text-[var(--accent-text)] font-medium shrink-0">
-                Demo
+                {t.nav.demo}
               </span>
             )}
           </div>
@@ -223,8 +232,8 @@ export function AppShell({
               />
             </div>
             <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-[var(--text-muted)]">
-              <span>{evaluation.currentLevelXp.toLocaleString("en-US")} XP</span>
-              <span>{evaluation.nextLevelXp.toLocaleString("en-US")}</span>
+              <span>{formatLocalizedNumber(evaluation.currentLevelXp, locale)} XP</span>
+              <span>{formatLocalizedNumber(evaluation.nextLevelXp, locale)}</span>
             </div>
           </div>
 
@@ -280,23 +289,20 @@ export function AppShell({
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              aria-label="Open navigation menu"
+              aria-label={t.nav.openMenu}
               className="focus-ring lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-lg bg-[var(--bg-card)] border border-[var(--border-control)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors duration-150 cursor-pointer shrink-0"
             >
               <Menu className="w-4 h-4" strokeWidth={1.5} />
             </button>
             <h1 className="text-base font-medium text-[var(--text-primary)] min-w-0 truncate">
-              {VIEW_LABELS[activeView]}
+              {viewLabels[activeView]}
             </h1>
             <span className="hidden md:inline text-xs font-mono tabular-nums text-[var(--text-muted)] shrink-0">
-              {workoutCount.toLocaleString("en-US")} workouts
+              {t.nav.workoutsCount(formatLocalizedNumber(workoutCount, locale))}
             </span>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <ThemeToggle />
-            {headerActions}
-          </div>
+          <div className="flex items-center gap-2 shrink-0">{headerActions}</div>
         </header>
 
         {/* Fluid Content Container (capped at 1440px) */}
@@ -306,22 +312,19 @@ export function AppShell({
 
         {/* Compliance & Documentation Footer */}
         <footer className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-4 border-t border-[var(--border-hairline)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
-          <p>
-            LiftDex is an independent companion for Hevy - not affiliated with, run, or endorsed by
-            Hevy.
-          </p>
+          <p>{t.footer.disclaimer}</p>
           <nav aria-label="Footer links" className="flex items-center gap-4 shrink-0">
             <Link
               href="/methodology"
               className="hover:text-[var(--text-primary)] transition-colors duration-150"
             >
-              Methodology
+              {t.footer.methodology}
             </Link>
             <Link
               href="/privacy"
               className="hover:text-[var(--text-primary)] transition-colors duration-150"
             >
-              Privacy &amp; Data
+              {t.footer.privacy}
             </Link>
             <a
               href="https://github.com/NewGamer62/liftdex"
@@ -329,7 +332,7 @@ export function AppShell({
               rel="noopener noreferrer"
               className="hover:text-[var(--text-primary)] transition-colors duration-150"
             >
-              GitHub
+              {t.footer.github}
             </a>
           </nav>
         </footer>

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 import type { EvaluationResult } from "@/lib/achievements/types";
+import { useI18n } from "@/lib/i18n";
 import { LiftDexExplorer } from "./LiftDexExplorer";
 import { ShareProfileControls } from "./ShareProfileControls";
 import { SyncButton } from "./SyncButton";
@@ -27,6 +28,7 @@ export function DashboardWorkspace({
   evaluation,
 }: DashboardWorkspaceProps) {
   const router = useRouter();
+  const { t } = useI18n();
   const [isPublic, setIsPublic] = useState(initialIsPublic);
   const [enablingPublic, setEnablingPublic] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -93,23 +95,23 @@ export function DashboardWorkspace({
         workoutCount={workoutCount}
         evaluation={evaluation}
         homeHref="/dashboard"
+        accountSettings={{
+          isPublic,
+          onVisibilityChange: setIsPublic,
+        }}
         headerActions={
           <div className="flex items-center gap-1.5 sm:gap-2">
-            <ShareProfileControls
-              username={username}
-              initialIsPublic={initialIsPublic}
-              isPublic={isPublic}
-              onVisibilityChange={setIsPublic}
-            />
+            <ShareProfileControls username={username} isPublic={isPublic} />
             <SyncButton autoSync={!hasSyncedBefore} onSyncSuccess={handleSyncSuccess} />
             <button
               type="button"
               onClick={() => void handleLogout()}
               disabled={loggingOut}
+              aria-label={t.auth.logOut}
               className="focus-ring inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-lg bg-[var(--bg-card)] hover:bg-[var(--bg-raised)] disabled:opacity-60 border border-[var(--border-control)] text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors duration-150 cursor-pointer"
             >
               <LogOut className="w-4 h-4" strokeWidth={1.5} />
-              <span className="hidden md:inline">Log out</span>
+              <span className="hidden md:inline">{t.auth.logOut}</span>
             </button>
           </div>
         }
