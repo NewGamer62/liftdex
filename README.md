@@ -26,8 +26,9 @@ Start on [liftdex.vercel.app](https://liftdex.vercel.app) with no login required
 
 ## Features
 
-- **Connected Mastery Trees**: Visual progression graphs across 5 branches (*Strength & Calisthenics*, *Volume & Endurance*, *Discipline & Streaks*, *Mastery & Craft*, and *Fun & Secrets*).
-- **Deterministic Achievement Engine**: 39 multi-tier achievements (156 Bronze, Silver, Gold, and Platinum milestones) with official Hevy `exercise_template_id` matching across languages (EN/FR/ES), zero AI/LLM scoring, and Vitest unit tests.
+- **Connected Mastery Trees**: Visual progression graphs across 5 branches (*Strength & Calisthenics*, *Volume & Endurance*, *Discipline & Streaks*, *Mastery & Craft*, and *Fun & Secrets*), with WCAG AA contrast and zero layout shift.
+- **Deterministic Achievement Engine**: 39 multi-tier achievements (156 Bronze, Silver, Gold, and Platinum milestones) with official Hevy `exercise_template_id` matching across languages (EN/FR/ES/DE), zero AI/LLM scoring, and 42 automated Vitest unit tests.
+- **Multi-Language Interface (EN / FR / ES / DE)**: Full UI localization with a dedicated Settings view and persistent Hevy-native Dark/Light theme switching.
 - **Viral Trophy Card Export**: On-demand PNG cards in 9:16 Story (`1080x1920`), 1:1 Square (`1080x1080`), and Landscape OG (`1200x630`) formats, plus opt-in public profiles at `/u/[username]`.
 - **First-Sync Trophy Reveal**: Summarizes unlocked trophies, tier tally, assigned RPG class, and top 3 rarest milestones after syncing your real Hevy history.
 - **Read-Only Hevy OAuth 2.0 & Privacy by Default**: Requests strictly `read-profile`, `read-workout`, `read-exercise`, and `read-body-measurement`. Tokens are encrypted at rest with AES-256-GCM and rotated atomically. New profiles start **private by default** with 1-click permanent account deletion on `/privacy`.
