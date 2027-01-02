@@ -9,7 +9,7 @@ export function ConnectHevyButton() {
   return (
     <a
       href="/api/auth/login"
-      className="focus-ring inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-sm font-medium transition-colors duration-150 whitespace-nowrap"
+      className="focus-ring inline-flex items-center gap-1.5 h-11 sm:h-9 px-3 sm:px-3.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-sm font-medium transition-colors duration-150 whitespace-nowrap"
     >
       <span className="sm:hidden">{t.auth.connectShort}</span>
       <span className="hidden sm:inline">{t.auth.connectFull}</span>

@@ -202,8 +202,8 @@ export function LiftDexExplorer({
           <div className="space-y-6">
             {/* Compact dismissible demo notice — Overview only */}
             {isDemo && !demoNoticeDismissed && (
-              <div className="rounded-xl px-4 py-2.5 bg-[var(--bg-card)] border border-[var(--border-control)] flex flex-wrap items-center justify-between gap-3 text-sm">
-                <p className="text-[var(--text-secondary)] leading-snug">
+              <div className="rounded-xl px-4 py-2.5 bg-[var(--bg-card)] border border-[var(--border-control)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                <p className="text-[var(--text-secondary)] leading-snug min-w-0 flex-1">
                   {t.overview.demoNoticeBefore}
                   <span className="font-mono text-[var(--text-primary)]">@{username}</span>
                   {t.overview.demoNoticeAfter}
@@ -212,7 +212,7 @@ export function LiftDexExplorer({
                   <button
                     type="button"
                     onClick={() => setDemoRevealOpen(true)}
-                    className="focus-ring inline-flex items-center h-7 px-2.5 rounded-md bg-[var(--bg-raised)] hover:bg-[var(--bg-canvas)] border border-[var(--border-control)] text-xs font-medium text-[var(--text-primary)] transition-colors duration-150 cursor-pointer whitespace-nowrap"
+                    className="focus-ring inline-flex items-center h-11 sm:h-8 px-3 sm:px-2.5 rounded-md bg-[var(--bg-raised)] hover:bg-[var(--bg-canvas)] border border-[var(--border-control)] text-xs font-medium text-[var(--text-primary)] transition-colors duration-150 cursor-pointer whitespace-nowrap"
                   >
                     {t.overview.previewTrophyReveal}
                   </button>
@@ -220,7 +220,7 @@ export function LiftDexExplorer({
                     type="button"
                     onClick={() => setDemoNoticeDismissed(true)}
                     aria-label={t.overview.dismissDemoNotice}
-                    className="focus-ring inline-flex items-center justify-center w-7 h-7 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-raised)] transition-colors duration-150 shrink-0 cursor-pointer"
+                    className="focus-ring inline-flex items-center justify-center w-11 h-11 sm:w-8 sm:h-8 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-raised)] transition-colors duration-150 shrink-0 cursor-pointer"
                   >
                     <X className="w-4 h-4" strokeWidth={1.5} />
                   </button>
@@ -296,7 +296,7 @@ export function LiftDexExplorer({
                     <button
                       type="button"
                       onClick={() => setActiveView("dex")}
-                      className="focus-ring inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-text)] hover:underline cursor-pointer rounded"
+                      className="focus-ring inline-flex items-center gap-1 min-h-11 sm:min-h-0 px-2 -mr-2 sm:px-0 sm:mr-0 text-xs font-medium text-[var(--accent-text)] hover:underline cursor-pointer rounded shrink-0"
                     >
                       {t.overview.fullDex}
                       <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.5} />
@@ -415,7 +415,7 @@ export function LiftDexExplorer({
                     <button
                       type="button"
                       onClick={() => setActiveView("trees")}
-                      className="focus-ring inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-text)] hover:underline cursor-pointer rounded"
+                      className="focus-ring inline-flex items-center gap-1 min-h-11 sm:min-h-0 px-2 -mr-2 sm:px-0 sm:mr-0 text-xs font-medium text-[var(--accent-text)] hover:underline cursor-pointer rounded shrink-0"
                     >
                       {t.overview.openTrees}
                       <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.5} />
