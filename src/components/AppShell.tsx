@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { GitBranch, LayoutGrid, ListChecks, Menu, Settings, X } from "lucide-react";
+import { BrandLogo } from "./BrandLogo";
 import type { BranchId, EvaluationResult } from "@/lib/achievements/types";
 import {
   formatLocalizedNumber,
@@ -98,15 +99,7 @@ export function AppShell({
           }}
           className="focus-ring flex items-center gap-2.5 rounded-md"
         >
-          <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" className="shrink-0">
-            <rect width="24" height="24" rx="6" fill="var(--accent)" />
-            <path
-              d="M6.5 12h11M8.5 8.5v7M15.5 8.5v7M6.5 10v4M17.5 10v4"
-              stroke="#FFFFFF"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-            />
-          </svg>
+          <BrandLogo size={24} className="shrink-0" />
           <span className="text-base font-semibold tracking-tight leading-none text-[var(--text-primary)]">
             LiftDex
           </span>
